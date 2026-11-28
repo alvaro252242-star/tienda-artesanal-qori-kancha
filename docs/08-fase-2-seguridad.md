@@ -17,6 +17,7 @@ Fecha: 28 de noviembre de 2026.
 | `…220600_storage` | 7 buckets con límites de tamaño y tipo, y políticas por carpeta |
 | `…220700_datos_iniciales` | 8 categorías, 28 subcategorías, 19 atributos sugeridos, ubicación "Tienda principal" (datos reales y editables, no de demostración) |
 | `…220800_tareas_programadas` | Liberación automática de reservas vencidas cada minuto (`pg_cron`) |
+| `…220900_endurecer_permisos_funciones` | Quita a visitantes sin sesión la ejecución de 16 funciones que exigen sesión. Solo quedan públicas las del carrito de invitado y la disponibilidad |
 
 Las 50 tablas tienen RLS activo.
 
@@ -33,8 +34,9 @@ Las 50 tablas tienen RLS activo.
 
 | Prueba | Resultado |
 |---|---|
-| `supabase/tests/rls_y_reglas.sql` (seguridad y reglas de negocio) | 47 de 47 en base local |
-| `supabase/tests/local/concurrencia.sh` (compradores simultáneos por la última unidad) | 25 y 40 compradores a la vez: exactamente 1 reserva, el resto rechazado |
+| `supabase/tests/rls_y_reglas.sql` (seguridad y reglas de negocio) | 48 de 48 en base local y 48 de 48 en Supabase (producción) |
+| `supabase/tests/local/concurrencia.sh` (compradores simultáneos por la última unidad) | 20, 25 y 40 compradores a la vez: exactamente 1 reserva, el resto rechazado |
+| Asesor de seguridad de Supabase | Solo avisos esperados (ver abajo) |
 | Lint, tipos y compilación de Next.js | Sin errores |
 | Rutas protegidas sin sesión | Redirigen a `/ingresar` conservando el destino |
 | Validación de formularios | Mensajes de error por campo |
@@ -51,9 +53,15 @@ El archivo de pruebas se ejecuta como un solo bloque y al final se deshace todo,
 - Un pago informado (captura de Yape/Plin) queda "pendiente de verificación" hasta que alguien con `payments.verify` lo aprueba.
 - Tokens de carrito de invitado guardados solo como hash.
 
+### Avisos del asesor de Supabase que son intencionales
+
+- Funciones del carrito de invitado (`create_guest_cart`, `set_cart_item`, `reserve_cart`, `release_cart`) y `get_availability` se pueden llamar sin sesión porque la tienda permite comprar como invitado. Validan el token y el stock por dentro.
+- Las funciones `SECURITY DEFINER` que usan usuarios con sesión verifican el permiso adentro (`has_permission`, `is_owner`), así que el aviso "authenticated puede ejecutar" es esperado.
+- `rls_auto_enable` es una función propia de Supabase.
+
 ## Pasos pendientes del dueño
 
-1. Aplicar `supabase/aplicar-fase2.sql` en el SQL Editor de Supabase (o aprobar la aplicación desde Claude).
+1. ~~Aplicar la base de datos en Supabase~~ Hecho el 28/11/2026 (migraciones 1 a 10 y pruebas 48/48).
 2. Registrarse en la web y pedir que se ejecute `select private.bootstrap_owner('su-correo');` para tener el rol de dueño.
 3. En Supabase → Authentication → URL Configuration: Site URL con el dominio final y `https://<dominio>/auth/confirm` en Redirect URLs (además de `http://localhost:3000/auth/confirm` para desarrollo).
 4. En Supabase → Authentication → Providers → Email: activar "Confirm email" y la protección contra contraseñas filtradas.
