@@ -57,7 +57,7 @@ export default async function Home() {
               key={icon}
               className={`aspect-[3/4] ${i % 3 === 1 ? "translate-y-6" : ""}`}
             >
-              <CraftIcon name={icon} className="w-1/2 text-brown" />
+              <CraftIcon name={icon} className="float-slow w-1/2 text-brown" />
             </Niche>
           ))}
         </div>

@@ -74,3 +74,111 @@
     }
   }
 }
+
+/* Movimiento: sutil, lento y cálido. Todo se desactiva con "reducir movimiento" del sistema. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /* Aparición de secciones al entrar en pantalla (sin JavaScript, con scroll-driven animations). */
+  @supports (animation-timeline: view()) {
+    .on-scroll,
+    main section,
+    main li:has(> a > .niche),
+    main ul > li:has(> a[href^="/productos/"]) {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(28px);
+      }
+    }
+  }
+
+  /* Retrato de producto: luz que se enciende al pasar el cursor, como en los nichos de la tienda. */
+  .niche::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, rgb(201 168 106 / 0.28), transparent 65%);
+    opacity: 0;
+    transition: opacity 900ms var(--ease-calm);
+    pointer-events: none;
+  }
+  a:hover .niche::after,
+  a:focus-visible .niche::after {
+    opacity: 1;
+  }
+  a:hover > .niche,
+  a:focus-visible > .niche {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 40px -24px rgb(94 69 50 / 0.45);
+  }
+  .niche {
+    transition:
+      transform 700ms var(--ease-calm),
+      box-shadow 700ms var(--ease-calm);
+  }
+
+  /* Íconos artesanales con un vaivén muy lento, como piezas exhibidas. */
+  .float-slow {
+    animation: float 7s ease-in-out infinite;
+  }
+  .float-slow:nth-child(2n) {
+    animation-delay: -2.5s;
+  }
+  .float-slow:nth-child(3n) {
+    animation-delay: -4.5s;
+  }
+  @keyframes float {
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+
+  /* Brillo cálido que recorre los listones de madera. */
+  .wood-slats {
+    position: relative;
+    overflow: hidden;
+  }
+  .wood-slats::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgb(255 236 200 / 0.35) 50%, transparent 70%);
+    transform: translateX(-100%);
+    animation: sheen 9s var(--ease-calm) infinite;
+  }
+  @keyframes sheen {
+    60%,
+    100% {
+      transform: translateX(100%);
+    }
+  }
+
+  /* Subrayado que crece en los enlaces del menú. */
+  .nav-link {
+    background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+    transition:
+      background-size 500ms var(--ease-calm),
+      color 300ms;
+  }
+  .nav-link:hover,
+  .nav-link:focus-visible {
+    background-size: 100% 1px;
+  }
+
+  /* Cambio de página suave. */
+  main {
+    animation: page-in 600ms var(--ease-calm) both;
+  }
+  @keyframes page-in {
+    from {
+      opacity: 0;
+    }
+  }
+}

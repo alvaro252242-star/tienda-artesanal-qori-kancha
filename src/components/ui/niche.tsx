@@ -11,7 +11,7 @@ export function Niche({
 }) {
   return (
     <div
-      className={`relative flex items-center justify-center overflow-hidden bg-cream shadow-[inset_0_1px_0_var(--color-beige)] ${className}`}
+      className={`niche relative flex items-center justify-center overflow-hidden bg-cream shadow-[inset_0_1px_0_var(--color-beige)] ${className}`}
     >
       <div
         aria-hidden
