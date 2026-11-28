@@ -48,6 +48,8 @@ Los filtros y el orden son un formulario normal: funcionan sin JavaScript y la U
 | Lint, tipos y compilación de Next.js | Sin errores |
 | Páginas sin base conectada | Muestran estados vacíos honestos ("Aún no hay productos publicados", "Tu carrito está vacío") sin errores |
 | Ancho de celular (390 px) | Sin desplazamiento horizontal |
+| Supabase (producción), 28/11/2026 | Migración aplicada y 76 de 76 pruebas |
+| Asesor de seguridad de Supabase | Solo avisos esperados: las funciones públicas son exactamente las de la tienda y la compra como invitado (`search_products`, `category_filters`, `get_cart`, `add_cart_item`, `place_order`, `get_order_summary`, `submit_order_payment` y las del carrito de la Fase 2); cada una valida token, código o permisos por dentro |
 
 Las pruebas nuevas cubren: búsqueda sin tildes, filtros, borradores ocultos, token falso, método de pago no habilitado, pedido de invitado con total de la base, reserva que pasa al pedido, segundo comprador rechazado, seguimiento con y sin código, pago informado con monto de la base, pago duplicado, reserva protegida durante la verificación, venta que descuenta stock una sola vez, cancelación automática a las 48 horas y límite de solicitudes.
 
@@ -59,7 +61,7 @@ Las pruebas nuevas cubren: búsqueda sin tildes, filtros, borradores ocultos, to
 
 ## Pendiente del dueño
 
-1. Aplicar `supabase/fase3-1-aplicar.sql` en el SQL Editor y luego correr `supabase/fase3-2-pruebas.sql` (debe decir 76 de 76).
+1. ~~Aplicar la migración y correr las pruebas~~ Hecho el 28/11/2026 (76 de 76).
 2. En Supabase → Authentication → URL Configuration: Site URL `https://qori-kancha.vercel.app` y Redirect URL `https://qori-kancha.vercel.app/auth/confirm`.
 3. Registrarse en la web y pedir el rol de dueño (`select private.bootstrap_owner('correo');`).
 4. Activar los métodos de pago con sus datos reales (número de Yape/Plin, cuenta bancaria). Hasta entonces el checkout muestra "Las compras en línea se activan muy pronto". El panel para hacerlo es de la Fase 5; mientras tanto se puede hacer con SQL.
