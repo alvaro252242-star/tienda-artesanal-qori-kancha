@@ -1,0 +1,231 @@
+-- Pruebas de seguridad (RLS) y reglas de negocio.
+-- Se ejecuta como un solo bloque: al final lanza un error con los resultados para que
+-- TODO se deshaga (no deja datos de prueba). Funciona en local y en Supabase.
+
+create schema tests;
+grant usage on schema tests to anon, authenticated;
+create table tests.results (n serial, name text, passed boolean, detail text);
+grant all on tests.results to anon, authenticated;
+grant usage on sequence tests.results_n_seq to anon, authenticated;
+create table tests.ids (key text primary key, id uuid, token text);
+grant all on tests.ids to anon, authenticated;
+
+create function tests.id(k text) returns uuid language sql stable as $$ select id from tests.ids where key = k $$;
+create function tests.login(k text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', tests.id(k), 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+end $$;
+create function tests.anon() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  execute 'set local role anon';
+end $$;
+create function tests.logout() returns void language plpgsql as $$
+begin
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+create function tests.ok(p boolean, p_name text, p_detail text default null) returns void language sql as $$
+  insert into tests.results (name, passed, detail) values (p_name, coalesce(p, false), p_detail)
+$$;
+create function tests.throws(p_sql text, p_name text) returns void language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+    insert into tests.results (name, passed, detail) values (p_name, false, 'no lanzó error');
+  exception when others then
+    insert into tests.results (name, passed, detail) values (p_name, true, sqlerrm);
+  end;
+end $$;
+grant execute on all functions in schema tests to anon, authenticated;
+
+-- Preparación (como administrador de la base) ------------------------------------------------
+insert into tests.ids (key, id) values
+  ('owner', gen_random_uuid()), ('staff', gen_random_uuid()), ('staff_inv', gen_random_uuid()),
+  ('cli_a', gen_random_uuid()), ('cli_b', gen_random_uuid());
+insert into auth.users (id, email, raw_user_meta_data)
+select id, key || '.prueba@qorikancha.invalid', jsonb_build_object('full_name', 'Prueba ' || key) from tests.ids;
+
+select private.bootstrap_owner('owner.prueba@qorikancha.invalid');
+insert into public.user_roles (user_id, role_id)
+select tests.id(k), (select id from public.roles where key = 'staff') from unnest(array['staff', 'staff_inv']) k;
+insert into public.employees (profile_id, position) values (tests.id('staff'), 'Vendedor'), (tests.id('staff_inv'), 'Almacén');
+insert into public.employee_permissions (employee_id, permission_id)
+select e.id, p.id from public.employees e, public.permissions p
+where e.profile_id = tests.id('staff_inv') and p.key in ('inventory.adjust', 'catalog.manage', 'custom.view');
+
+-- 1. Alta de usuario -----------------------------------------------------------------------
+select tests.ok((select count(*) = 5 from public.customers where profile_id in (select id from tests.ids)),
+  'Cada usuario nuevo recibe perfil y ficha de cliente');
+
+-- 2. Catálogo: el dueño crea y publica ---------------------------------------------------------
+select tests.login('owner');
+with x as (
+  insert into public.products (slug, name, category_id, status, is_demo)
+values ('prueba-jarron-unico', 'Jarrón de prueba', (select id from public.categories where slug = 'ceramicas'), 'draft', true) returning id
+)
+insert into tests.ids (key, id) select 'product', id from x;
+with x as (
+  insert into public.product_variants (product_id, sku, price_cents, is_default)
+values (tests.id('product'), 'TEST-JARRON-1', 12000, true) returning id
+)
+insert into tests.ids (key, id) select 'variant', id from x;
+insert into public.product_variant_costs (variant_id, cost_cents) values (tests.id('variant'), 5000);
+with x as (
+  insert into public.products (slug, name, category_id, is_demo)
+values ('prueba-borrador', 'Borrador de prueba', (select id from public.categories where slug = 'ceramicas'), true) returning id
+)
+insert into tests.ids (key, id) select 'draft', id from x;
+update public.products set status = 'published' where id = tests.id('product');
+select public.register_inventory_movement(tests.id('variant'), (select id from public.inventory_locations where code = 'TIENDA'),
+  1, 'purchase', 'Ingreso de prueba');
+select tests.ok((select on_hand = 1 from public.inventory where variant_id = tests.id('variant')), 'El dueño registra una entrada de stock');
+select tests.ok((select count(*) = 1 from public.inventory_movements where variant_id = tests.id('variant')), 'La entrada queda en el historial de movimientos');
+select tests.logout();
+select tests.throws($$delete from public.inventory_movements where variant_id = tests.id('variant')$$,
+  'Ni siquiera un administrador de la base puede borrar el historial');
+
+-- 3. Público (anónimo) ------------------------------------------------------------------------
+select tests.anon();
+select tests.ok((select count(*) = 1 from public.products where id = tests.id('product')), 'Anónimo ve productos publicados');
+select tests.ok((select count(*) = 0 from public.products where id = tests.id('draft')), 'Anónimo no ve borradores');
+select tests.ok((select count(*) = 8 from public.categories where parent_id is null), 'Anónimo ve las 8 categorías iniciales');
+select tests.ok((select count(*) = 0 from public.product_variant_costs), 'Anónimo no puede leer costos');
+select tests.ok((select available = 1 from public.get_availability(array[tests.id('variant')])), 'Disponibilidad pública sin exponer costos');
+select tests.ok((select count(*) = 0 from public.audit_logs), 'Anónimo no puede leer la auditoría');
+select tests.logout();
+
+-- 4. Trabajador sin permisos extra ----------------------------------------------------------------
+select tests.login('staff');
+select tests.ok((select count(*) = 2 from public.products where id in (tests.id('product'), tests.id('draft'))), 'Trabajador ve borradores (catalog.view base)');
+select tests.ok((select count(*) = 0 from public.product_variant_costs), 'Trabajador sin finanzas no ve costos');
+select tests.ok((select count(*) = 0 from public.audit_logs), 'Trabajador no ve la auditoría');
+select tests.throws($$select public.register_inventory_movement(tests.id('variant'), (select id from public.inventory_locations where code = 'TIENDA'), 5, 'purchase', 'x')$$,
+  'Trabajador sin inventory.adjust no mueve stock');
+select tests.throws($$insert into public.employee_permissions (employee_id, permission_id)
+  select e.id, p.id from public.employees e, public.permissions p where e.profile_id = tests.id('staff') and p.key = 'finance.view'$$,
+  'Trabajador no puede darse permisos a sí mismo');
+select tests.throws($$select public.grant_role(tests.id('staff'), 'owner')$$, 'Nadie se asigna el rol de dueño desde la app');
+select tests.ok(not ('finance.view' = any (public.my_permissions())), 'Finanzas nunca llegan por defecto a un trabajador');
+select tests.logout();
+
+-- 5. Trabajador con catálogo pero sin permiso de publicar -------------------------------------------
+select tests.login('staff_inv');
+select tests.throws($$update public.products set status = 'published' where id = tests.id('draft')$$,
+  'Publicar requiere catalog.publish aunque tenga catalog.manage');
+select tests.ok((select count(*) = 1 from public.product_variant_costs), 'Gestión de catálogo sí ve costos');
+delete from public.inventory_movements where variant_id = tests.id('variant');
+select tests.ok((select count(*) = 0 from public.inventory_movements), 'Sin inventory.history solo ve sus propios movimientos');
+select tests.logout();
+select tests.ok((select count(*) = 1 from public.inventory_movements where variant_id = tests.id('variant')), 'El intento de borrado no eliminó el historial');
+select tests.login('staff_inv');
+select tests.logout();
+
+-- 6. Reservas: la última unidad ----------------------------------------------------------------
+select tests.anon();
+insert into tests.ids (key, id, token) select 'cart1', cart_id, cart_token from public.create_guest_cart();
+insert into tests.ids (key, id, token) select 'cart2', cart_id, cart_token from public.create_guest_cart();
+select public.set_cart_item(tests.id('cart1'), tests.id('variant'), 1, (select token from tests.ids where key = 'cart1'));
+select public.set_cart_item(tests.id('cart2'), tests.id('variant'), 1, (select token from tests.ids where key = 'cart2'));
+select public.reserve_cart(tests.id('cart1'), (select token from tests.ids where key = 'cart1'));
+select tests.ok((select available = 0 from public.get_availability(array[tests.id('variant')])), 'La reserva descuenta la disponibilidad online');
+select tests.throws($$select public.reserve_cart(tests.id('cart2'), (select token from tests.ids where key = 'cart2'))$$,
+  'Un segundo comprador no puede reservar la última unidad');
+select tests.throws($$select public.reserve_cart(tests.id('cart1'), 'token-falso')$$, 'Un token falso no opera el carrito');
+select tests.ok((select count(*) = 0 from public.carts), 'Anónimo no lista carritos');
+select tests.logout();
+update public.inventory_reservations set expires_at = now() - interval '1 minute' where cart_id = tests.id('cart1');
+select tests.ok((select private.release_expired_reservations() = 1), 'Las reservas vencidas se liberan');
+select tests.ok((select reserved = 0 from public.inventory where variant_id = tests.id('variant')), 'Al liberar, el stock vuelve a estar disponible');
+
+-- 7. Aislamiento entre clientes y pedidos personalizados -------------------------------------------
+select tests.login('cli_a');
+with x as (
+  insert into public.custom_requests (customer_id, category_id, product_kind, description, quantity, personalization_text)
+values ((select id from public.customers where profile_id = tests.id('cli_a')),
+        (select id from public.categories where slug = 'ceramicas'), 'Jarrón con nombre',
+        'Un jarrón mediano con el apellido de la familia pintado a mano.', 1, 'Familia Quispe') returning id
+)
+insert into tests.ids (key, id) select 'req', id from x;
+select tests.throws($$insert into public.custom_requests (customer_id, product_kind, description, status)
+  values ((select id from public.customers where profile_id = tests.id('cli_a')), 'Atajo', 'Intento de saltar estados', 'approved')$$,
+  'El cliente no puede crear una solicitud ya aprobada');
+select tests.throws($$insert into public.custom_requests (customer_id, product_kind, description)
+  values ((select id from public.customers where profile_id = tests.id('cli_b')), 'Suplantación', 'Solicitud a nombre de otro cliente')$$,
+  'El cliente no puede crear solicitudes a nombre de otro');
+insert into public.addresses (customer_id, recipient, line1, city, country)
+values ((select id from public.customers where profile_id = tests.id('cli_a')), 'Cliente A', 'Calle 1', 'Lima', 'PE');
+select tests.logout();
+
+select tests.login('cli_b');
+select tests.ok((select count(*) = 0 from public.custom_requests), 'Cliente B no ve solicitudes de A');
+select tests.ok((select count(*) = 0 from public.addresses), 'Cliente B no ve direcciones de A');
+select tests.ok((select count(*) = 1 from public.customers), 'Cliente B solo ve su propia ficha');
+select tests.logout();
+
+select tests.ok((select count(*) >= 1 from public.notifications where recipient_id = tests.id('owner') and type = 'custom_request_new'),
+  'El dueño recibe aviso de nueva solicitud');
+
+select tests.login('staff_inv');
+update public.custom_requests set status = 'approved' where id = tests.id('req');
+select tests.logout();
+select tests.ok((select status = 'received' from public.custom_requests where id = tests.id('req')), 'Un trabajador sin custom.manage no cambia la solicitud');
+select tests.login('owner');
+select tests.throws($$update public.custom_requests set status = 'approved' where id = tests.id('req')$$,
+  'Ni el dueño salta estados con una edición directa');
+select tests.logout();
+
+select tests.login('owner');
+with x as (
+  insert into public.custom_quotes (request_id, version, price_cents, shipping_cents, deposit_cents, production_days)
+values (tests.id('req'), 1, 25000, 1500, 10000, 15) returning id
+)
+insert into tests.ids (key, id) select 'quote', id from x;
+insert into public.custom_request_messages (request_id, body, is_internal) values (tests.id('req'), 'Nota interna: usar arcilla roja', true);
+select public.send_custom_quote(tests.id('quote'));
+select tests.ok((select status = 'quote_sent' from public.custom_requests where id = tests.id('req')), 'Enviar cotización cambia el estado');
+select tests.logout();
+
+select tests.login('cli_b');
+select tests.throws($$select public.respond_custom_quote(tests.id('quote'), true)$$, 'Otro cliente no puede aceptar la cotización');
+select tests.logout();
+
+select tests.login('cli_a');
+select tests.ok((select count(*) = 0 from public.custom_request_messages where is_internal), 'El cliente no ve notas internas');
+select tests.ok((select count(*) = 1 from public.custom_quotes), 'El cliente ve la cotización enviada');
+insert into tests.ids (key, id) select 'order', public.respond_custom_quote(tests.id('quote'), true);
+select tests.ok((select status = 'awaiting_deposit' from public.custom_requests where id = tests.id('req')), 'Aceptar la cotización deja la solicitud esperando anticipo');
+select tests.ok((select status = 'pending_payment' and total_cents = 26500 and deposit_required_cents = 10000 from public.orders where id = tests.id('order')),
+  'Se crea el pedido, pero pendiente de pago (aún no es venta)');
+update public.payment_methods_config set enabled = true where key = 'yape'; -- sin permiso: no cambia nada
+select tests.logout();
+update public.payment_methods_config set enabled = true where key = 'yape';
+select tests.login('cli_a');
+insert into tests.ids (key, id) select 'pay', public.submit_manual_payment(tests.id('order'), 'yape', 10000, 'OP123', null, 'deposit');
+select tests.ok((select status = 'pending_verification' from public.payments where id = tests.id('pay')), 'Un pago informado queda pendiente de verificación');
+select tests.logout();
+
+select tests.login('staff_inv');
+select tests.throws($$select public.verify_manual_payment(tests.id('pay'), true)$$, 'Sin payments.verify no se aprueban pagos');
+select tests.logout();
+
+select tests.login('owner');
+select public.verify_manual_payment(tests.id('pay'), true);
+select tests.ok((select status = 'approved' from public.custom_requests where id = tests.id('req')), 'Con el anticipo verificado la solicitud pasa a aprobada');
+select tests.ok((select status = 'pending_payment' from public.orders where id = tests.id('order')), 'El pedido sigue pendiente hasta pagar el saldo');
+select tests.ok((select count(*) = 3 from public.custom_request_status_history where request_id = tests.id('req') and to_status in ('quote_sent', 'awaiting_deposit', 'approved')),
+  'El historial de estados registra cada cambio');
+select public.change_custom_request_status(tests.id('req'), 'in_production', 'Inicio de producción');
+select tests.throws($$select public.change_custom_request_status(tests.id('req'), 'delivered')$$, 'No se pueden saltar estados de producción');
+select tests.logout();
+
+-- Resultado: lanza un error con el resumen para deshacer todo lo anterior.
+do $$
+declare v_total int; v_fail int; v_report text;
+begin
+  select count(*), count(*) filter (where not passed),
+         string_agg(case when passed then '✓ ' else '✗ ' end || name || case when not passed then ' — ' || coalesce(detail, '') else '' end, E'\n' order by n)
+  into v_total, v_fail, v_report from tests.results;
+  raise exception E'RESULTADO: % de % pruebas pasaron\n%', v_total - v_fail, v_total, v_report;
+end $$;

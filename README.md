@@ -21,6 +21,7 @@ Plataforma de comercio electrónico, administración, inventario, POS e IA de fo
 | [04-integraciones.md](docs/04-integraciones.md) | Integraciones pendientes y variables de entorno |
 | [05-plan-de-ejecucion.md](docs/05-plan-de-ejecucion.md) | Fases 1 a 11 |
 | [06-identidad-visual.md](docs/06-identidad-visual.md) | Paleta, tipografía, componentes |
+| [08-fase-2-seguridad.md](docs/08-fase-2-seguridad.md) | Base de datos, autenticación, permisos y pruebas de la Fase 2 |
 | [07-ampliacion-multicategoria.md](docs/07-ampliacion-multicategoria.md) | Tienda multicategoría, atributos dinámicos y "Crea tu artesanía" |
 
 ## Desarrollo local

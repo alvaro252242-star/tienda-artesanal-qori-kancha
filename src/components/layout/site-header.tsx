@@ -13,6 +13,9 @@ export function SiteHeader() {
           <Link href="/crea-tu-artesania" className="hover:text-brown">
             Crea tu artesanía
           </Link>
+          <Link href="/cuenta" className="hover:text-brown">
+            Mi cuenta
+          </Link>
         </nav>
       </div>
     </header>
