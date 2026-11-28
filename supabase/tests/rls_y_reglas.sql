@@ -94,6 +94,7 @@ select tests.ok((select count(*) = 8 from public.categories where parent_id is n
 select tests.ok((select count(*) = 0 from public.product_variant_costs), 'Anónimo no puede leer costos');
 select tests.ok((select available = 1 from public.get_availability(array[tests.id('variant')])), 'Disponibilidad pública sin exponer costos');
 select tests.ok((select count(*) = 0 from public.audit_logs), 'Anónimo no puede leer la auditoría');
+select tests.throws('select public.my_permissions()', 'Anónimo no puede llamar funciones que exigen sesión');
 select tests.logout();
 
 -- 4. Trabajador sin permisos extra ----------------------------------------------------------------
