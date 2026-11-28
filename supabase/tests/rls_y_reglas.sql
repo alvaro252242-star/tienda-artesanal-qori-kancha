@@ -7,7 +7,7 @@ grant usage on schema tests to anon, authenticated;
 create table tests.results (n serial, name text, passed boolean, detail text);
 grant all on tests.results to anon, authenticated;
 grant usage on sequence tests.results_n_seq to anon, authenticated;
-create table tests.ids (key text primary key, id uuid, token text);
+create table tests.ids (key text primary key, id uuid, token text, note text);
 grant all on tests.ids to anon, authenticated;
 
 create function tests.id(k text) returns uuid language sql stable as $$ select id from tests.ids where key = k $$;
@@ -219,6 +219,87 @@ select tests.ok((select count(*) = 3 from public.custom_request_status_history w
   'El historial de estados registra cada cambio');
 select public.change_custom_request_status(tests.id('req'), 'in_production', 'Inicio de producción');
 select tests.throws($$select public.change_custom_request_status(tests.id('req'), 'delivered')$$, 'No se pueden saltar estados de producción');
+select tests.logout();
+
+-- 8. Fase 3: tienda pública, checkout de invitado y pago manual ------------------------------------
+update public.product_variants set option_values = '{"color": "Rojo"}' where id = tests.id('variant');
+select tests.anon();
+select tests.ok((select count(*) = 1 from public.search_products('jarrón') where id = tests.id('product')), 'Búsqueda encuentra productos publicados');
+select tests.ok((select count(*) = 1 from public.search_products('JARRON prueba') where id = tests.id('product')), 'Búsqueda ignora tildes y mayúsculas');
+select tests.ok((select count(*) = 0 from public.search_products('borrador')), 'Búsqueda no muestra borradores');
+select tests.ok((select count(*) = 1 from public.search_products(null, 'ceramicas', '{"color": ["Rojo", "Azul"]}') where id = tests.id('product')),
+  'Filtro por atributo encuentra el producto');
+select tests.ok((select count(*) = 0 from public.search_products(null, 'ceramicas', '{"color": ["Azul"]}')), 'Filtro por atributo excluye lo que no coincide');
+select tests.ok((select count(*) = 0 from public.search_products(null, 'mochilas') where id = tests.id('product')), 'Filtro por categoría excluye otras categorías');
+insert into tests.ids (key, id, token) select 'cart3', cart_id, cart_token from public.create_guest_cart();
+select public.add_cart_item(tests.id('cart3'), tests.id('variant'), 1, (select token from tests.ids where key = 'cart3'));
+select tests.ok((select count(*) = 0 from public.get_cart(tests.id('cart3'), 'token-falso')), 'Un token falso no lee el carrito');
+select tests.ok((select unit_price_cents = 12000 from public.get_cart(tests.id('cart3'), (select token from tests.ids where key = 'cart3'))),
+  'El carrito muestra el precio de la base');
+select tests.throws($$select * from public.place_order(tests.id('cart3'), (select token from tests.ids where key = 'cart3'),
+  'invitado@qorikancha.invalid', 'Invitado Prueba', null, 'pickup', null, 'card')$$, 'No se puede pagar con un método no habilitado para la web');
+insert into tests.ids (key, id, token, note)
+select 'gorder', order_id, access_code, order_number from public.place_order(tests.id('cart3'), (select token from tests.ids where key = 'cart3'),
+  'Invitado@QoriKancha.invalid', 'Invitado Prueba', '+51 999 888 777', 'pickup', null, 'yape', 'Recojo el sábado');
+select tests.logout();
+select tests.ok((select status = 'pending_payment' and total_cents = 12000 and channel = 'online' from public.orders where id = tests.id('gorder')),
+  'El invitado crea un pedido pendiente de pago con el total calculado en la base');
+select tests.ok((select reserved = 1 from public.inventory where variant_id = tests.id('variant')), 'El pedido reserva el stock');
+select tests.ok((select count(*) = 0 from public.cart_items where cart_id = tests.id('cart3')), 'El carrito queda vacío tras el pedido');
+select tests.ok((select count(*) = 1 from public.inventory_reservations where order_id = tests.id('gorder') and status = 'active' and cart_id is null),
+  'La reserva pasa del carrito al pedido');
+select tests.anon();
+insert into tests.ids (key, id, token) select 'cart4', cart_id, cart_token from public.create_guest_cart();
+select public.add_cart_item(tests.id('cart4'), tests.id('variant'), 1, (select token from tests.ids where key = 'cart4'));
+select tests.throws($$select * from public.place_order(tests.id('cart4'), (select token from tests.ids where key = 'cart4'),
+  'otro@qorikancha.invalid', 'Otro Invitado', null, 'pickup', null, 'yape')$$, 'Otro comprador no puede pedir la unidad ya reservada');
+select tests.ok((select count(*) = 0 from public.orders), 'Anónimo no lista pedidos');
+select tests.ok((select public.get_order_summary(note, 'CODIGOFALSO') is null from tests.ids where key = 'gorder'),
+  'Sin el código correcto no se ve el pedido');
+select tests.ok((select (public.get_order_summary(lower(note), lower(token)) ->> 'total_cents')::bigint = 12000
+                 from tests.ids where key = 'gorder'), 'Con el código se ve el seguimiento');
+select tests.throws($$select public.submit_order_payment(tests.id('gorder'), 'yape', 'OP-999', 'CODIGOFALSO')$$, 'Sin código no se informa un pago');
+insert into tests.ids (key, id) select 'gpay', public.submit_order_payment(tests.id('gorder'), 'yape', 'op-777', (select token from tests.ids where key = 'gorder'));
+select tests.throws($$select public.submit_order_payment(tests.id('gorder'), 'yape', 'OP-778', (select token from tests.ids where key = 'gorder'))$$,
+  'No se informa dos veces el mismo pedido mientras se verifica');
+select tests.throws($$select private.cancel_unpaid_orders()$$, 'Anónimo no ejecuta tareas internas');
+select tests.logout();
+select tests.login('cli_b');
+select tests.ok((select public.get_order_summary(note) is null from tests.ids where key = 'gorder')
+  and (select count(*) = 0 from public.orders), 'Otro cliente no ve el pedido del invitado');
+select tests.logout();
+select tests.ok((select status = 'pending_verification' and amount_cents = 12000 and operation_code = 'OP-777' from public.payments where id = tests.id('gpay')),
+  'El pago informado usa el saldo de la base y queda pendiente');
+update public.inventory_reservations set expires_at = now() - interval '1 minute' where order_id = tests.id('gorder');
+select private.release_expired_reservations();
+select tests.ok((select reserved = 1 from public.inventory where variant_id = tests.id('variant')), 'Con pago en verificación la reserva no se libera');
+select tests.login('owner');
+select public.verify_manual_payment(tests.id('gpay'), true);
+select tests.logout();
+select tests.ok((select status = 'paid' from public.orders where id = tests.id('gorder')), 'Al verificar el pago el pedido queda pagado');
+select tests.ok((select on_hand = 0 and reserved = 0 from public.inventory where variant_id = tests.id('variant')), 'La venta descuenta el stock una sola vez');
+
+select tests.login('owner');
+select public.register_inventory_movement(tests.id('variant'), (select id from public.inventory_locations where code = 'TIENDA'), 1, 'purchase', 'Reposición de prueba');
+select tests.logout();
+select tests.anon();
+select public.set_cart_item(tests.id('cart4'), tests.id('variant'), 1, (select token from tests.ids where key = 'cart4'));
+insert into tests.ids (key, id, token)
+select 'gorder2', order_id, access_code from public.place_order(tests.id('cart4'), (select token from tests.ids where key = 'cart4'),
+  'otro@qorikancha.invalid', 'Otro Invitado', null, 'pickup', null, 'yape');
+select tests.logout();
+update public.orders set created_at = now() - interval '49 hours' where id = tests.id('gorder2');
+select private.cancel_unpaid_orders();
+select tests.ok((select status = 'cancelled' from public.orders where id = tests.id('gorder2')), 'Pedido sin pago en 48 horas se cancela');
+select tests.ok((select reserved = 0 from public.inventory where variant_id = tests.id('variant')), 'Al cancelar vuelve el stock');
+
+select tests.login('cli_a');
+insert into public.custom_requests (customer_id, product_kind, description)
+select (select id from public.customers where profile_id = tests.id('cli_a')), 'Pedido ' || g, 'Descripción de prueba número ' || g
+from generate_series(1, 4) g;
+select tests.throws($$insert into public.custom_requests (customer_id, product_kind, description)
+  values ((select id from public.customers where profile_id = tests.id('cli_a')), 'Sexto', 'Una solicitud de más en el mismo día')$$,
+  'Máximo 5 solicitudes personalizadas por día');
 select tests.logout();
 
 -- Resultado: lanza un error con el resumen para deshacer todo lo anterior.
