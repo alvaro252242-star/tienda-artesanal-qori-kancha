@@ -1,0 +1,37 @@
+# Dependencias
+/node_modules
+.pnp
+.pnp.*
+
+# Builds y pruebas
+/.next/
+/out/
+/build
+/dist
+/coverage
+/test-results
+/playwright-report
+*.tsbuildinfo
+next-env.d.ts
+
+# Variables de entorno y secretos (solo se versiona .env.example)
+.env
+.env.*
+!.env.example
+*.pem
+
+# Vercel / Supabase
+.vercel/
+supabase/.temp/
+supabase/.branches/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+npm-debug.log*
+
+# Notas locales de configuración
+resend-setup.md

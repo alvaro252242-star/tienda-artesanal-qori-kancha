@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+/* Identidad Qori Kancha: ver docs/06-identidad-visual.md */
+@theme {
+  --color-warm-white: #fbf8f3;
+  --color-cream: #f3ede3;
+  --color-beige: #e4d9c8;
+  --color-taupe: #b9ac9a;
+  --color-wood: #b4875a;
+  --color-wood-light: #d2b08a;
+  --color-glow: #c9a86a;
+  --color-brown: #5e4532;
+  --color-ink: #1f1b18;
+  --color-ink-muted: #6b625a;
+
+  --color-status-ok: #5f7a52;
+  --color-status-warn: #b7863b;
+  --color-status-error: #a4553f;
+  --color-status-info: #4f6375;
+
+  --font-display: var(--font-cormorant), "Times New Roman", serif;
+  --font-sans: var(--font-manrope), system-ui, sans-serif;
+
+  --radius-xs: 2px;
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-warm-white);
+    color: var(--color-ink);
+  }
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: var(--color-wood-light);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-wood);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  /* Ritmo de listones de madera del muro principal de la tienda */
+  .wood-slats {
+    background-color: var(--color-wood);
+    background-image: repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.1) 0 6px,
+      rgb(0 0 0 / 0.14) 6px 7px,
+      transparent 7px 14px
+    );
+  }
+  .eyebrow {
+    font-size: 0.75rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reveal {
+    animation: reveal 900ms var(--ease-calm) both;
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+}
