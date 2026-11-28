@@ -10,6 +10,12 @@ Basada en los tres renders de la futura tienda física (`docs/referencias/`).
 - **Fotografía en blanco y negro** de llamas en los Andes: tradición y origen, con un tratamiento editorial sobrio.
 - **Productos**: tejidos de alpaca en crema, gris, negro y rayas; sombreros de paja. Los colores del producto son los que dan vida; el entorno es neutro.
 
+## Alcance de la marca
+
+**ARTESANÍAS QORI KANCHA · Arte, cultura y tradición hecha a mano.** La tienda vende cerámica, carteras y bolsos, mochilas, textiles y prendas, recuerdos, decoración, accesorios y piezas personalizadas. La ropa es una categoría más: ninguna imagen de una sola categoría representa a toda la marca. La portada muestra la diversidad con accesos por categoría.
+
+Mientras no haya fotos reales de productos, las categorías se representan con ilustraciones de línea fina sobre nichos iluminados (como los de la tienda). Se reemplazan por fotografías reales desde el CMS; no se usan imágenes generadas que puedan confundirse con productos reales.
+
 ## Principios para la web
 
 1. El entorno es neutro y cálido; el color lo pone la fotografía del producto.

@@ -33,6 +33,7 @@
 | Interfaz | Ruta | Quién entra | Prioridad de diseño |
 |---|---|---|---|
 | Tienda pública | `/` (grupo `(tienda)`) | Cualquiera | Elegancia, fotos grandes, SEO |
+| Crea tu artesanía | `/crea-tu-artesania` | Clientes con cuenta | Formulario guiado por pasos, subida de fotos |
 | Panel del cliente | `/cuenta` | Clientes con sesión | Claridad, pocos pasos |
 | Panel del dueño | `/admin` | Rol `owner` (y `admin` si se crea) | Densidad de información, sidebar, búsqueda global |
 | Panel de trabajadores | `/trabajo` | Rol `staff` con permisos | Rapidez, botones grandes, uso en celular o tablet |
@@ -47,6 +48,12 @@ La protección es doble: `src/proxy.ts` (antes llamado *middleware* en Next.js) 
 - El dueño tiene todos los permisos de forma implícita.
 - Un trabajador recibe solo los permisos que el dueño marque. `finance.*`, `users.*` y `settings.*` nunca se asignan por defecto.
 - La función SQL `has_permission(perm text)` se usa en las políticas RLS y en las funciones transaccionales.
+
+## Catálogo flexible y personalizaciones
+
+- La tienda vende artesanías de muchos tipos. Las categorías son un árbol sin límite de niveles y los campos de cada producto salen de **atributos dinámicos** por categoría (ver `03-base-de-datos.md` y `07-ampliacion-multicategoria.md`).
+- El formulario de producto del panel y los filtros de la tienda se generan desde esas definiciones: agregar un campo nuevo no requiere programar.
+- "Crea tu artesanía" es un flujo propio (solicitud → cotización → propuesta → anticipo → producción → envío) que se une a pedidos, pagos, producción e inventario existentes.
 
 ## Inventario y concurrencia (prioritario)
 
@@ -100,6 +107,7 @@ tienda-artesanal-diego/
 │   ├── modules/                 Lógica de negocio por dominio
 │   │   ├── catalog/  inventory/  orders/  customers/  payments/  shipping/
 │   │   ├── production/  pos/  finance/  staff/  cms/  notifications/
+│   │   ├── custom-orders/       Solicitudes personalizadas, cotizaciones, propuestas
 │   │   └── ai-images/  automations/  settings/
 │   ├── lib/
 │   │   ├── supabase/            Clientes de navegador, servidor y servicio (solo servidor)

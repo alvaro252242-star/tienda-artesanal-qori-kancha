@@ -11,7 +11,7 @@ Plataforma de comercio electrónico, administración, inventario, POS e IA de fo
 
 ## Estado
 
-**Fase 1 completada**: inspección, arquitectura, esquema propuesto, identidad visual y esqueleto con sistema de diseño. Ver [docs/](docs/).
+**Fase 1 completada**: inspección, arquitectura, esquema propuesto, identidad visual y esqueleto con sistema de diseño. Ampliada con el catálogo multicategoría y el módulo de pedidos personalizados (etapa A). Ver [docs/](docs/).
 
 | Documento | Contenido |
 |---|---|
@@ -21,6 +21,7 @@ Plataforma de comercio electrónico, administración, inventario, POS e IA de fo
 | [04-integraciones.md](docs/04-integraciones.md) | Integraciones pendientes y variables de entorno |
 | [05-plan-de-ejecucion.md](docs/05-plan-de-ejecucion.md) | Fases 1 a 11 |
 | [06-identidad-visual.md](docs/06-identidad-visual.md) | Paleta, tipografía, componentes |
+| [07-ampliacion-multicategoria.md](docs/07-ampliacion-multicategoria.md) | Tienda multicategoría, atributos dinámicos y "Crea tu artesanía" |
 
 ## Desarrollo local
 
