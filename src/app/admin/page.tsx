@@ -38,7 +38,7 @@ async function Dashboard() {
   const cards = [
     { label: "Pagos por verificar", value: pendingPayments, href: "/admin/pagos", alert: pendingPayments > 0 },
     { label: "Pedidos pagados por preparar", value: toPrepare, href: "/admin/pedidos?estado=paid", alert: toPrepare > 0 },
-    { label: "Solicitudes personalizadas nuevas", value: newRequests, href: "/admin", alert: newRequests > 0 },
+    { label: "Solicitudes personalizadas nuevas", value: newRequests, href: "/admin/personalizados", alert: newRequests > 0 },
     { label: "Ventas últimas 24 h", value: formatMoney(salesToday), href: "/admin/pedidos" },
     { label: "Productos publicados", value: published, href: "/admin/productos?estado=published" },
     { label: "Borradores", value: drafts, href: "/admin/productos?estado=draft" },

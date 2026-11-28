@@ -178,6 +178,19 @@ select tests.throws($$update public.custom_requests set status = 'approved' wher
 select tests.logout();
 
 select tests.login('owner');
+select public.request_custom_info(tests.id('req'), '¿Qué tamaño prefieres?');
+select tests.logout();
+select tests.login('cli_a');
+insert into public.custom_request_messages (request_id, body) values (tests.id('req'), 'Unos 30 cm de alto');
+select tests.logout();
+select tests.ok((select status = 'in_review' from public.custom_requests where id = tests.id('req')), 'Cuando el cliente responde, la solicitud vuelve a revisión');
+select tests.ok((select count(*) >= 1 from public.notifications where recipient_id = tests.id('owner') and type = 'custom_customer_message'),
+  'El dueño recibe aviso del mensaje del cliente');
+select tests.login('cli_b');
+select tests.throws($$insert into public.custom_request_messages (request_id, body) values (tests.id('req'), 'Intruso')$$, 'Otro cliente no escribe en la solicitud');
+select tests.logout();
+
+select tests.login('owner');
 with x as (
   insert into public.custom_quotes (request_id, version, price_cents, shipping_cents, deposit_cents, production_days)
 values (tests.id('req'), 1, 25000, 1500, 10000, 15) returning id
@@ -203,8 +216,15 @@ update public.payment_methods_config set enabled = true where key = 'yape'; -- s
 select tests.logout();
 update public.payment_methods_config set enabled = true where key = 'yape';
 select tests.login('cli_a');
-insert into tests.ids (key, id) select 'pay', public.submit_manual_payment(tests.id('order'), 'yape', 10000, 'OP123', null, 'deposit');
-select tests.ok((select status = 'pending_verification' from public.payments where id = tests.id('pay')), 'Un pago informado queda pendiente de verificación');
+select tests.throws($$select public.submit_manual_payment(tests.id('order'), 'yape', 1, 'OP-1', null, 'deposit')$$,
+  'El cliente ya no puede informar un pago con el monto que él elija');
+insert into tests.ids (key, id) select 'pay', public.submit_custom_payment(tests.id('order'), 'yape', 'op123');
+select tests.ok((select status = 'pending_verification' and amount_cents = 10000 and kind = 'deposit' and operation_code = 'OP123' from public.payments where id = tests.id('pay')),
+  'El anticipo informado usa el monto de la base y queda pendiente de verificación');
+select tests.throws($$select public.submit_custom_payment(tests.id('order'), 'yape', 'OP124')$$, 'No se informa otro pago mientras se verifica el anterior');
+select tests.logout();
+select tests.login('cli_b');
+select tests.throws($$select public.submit_custom_payment(tests.id('order'), 'yape', 'OP125')$$, 'Otro cliente no puede informar pagos de este pedido');
 select tests.logout();
 
 select tests.login('staff_inv');
@@ -219,6 +239,17 @@ select tests.ok((select count(*) = 3 from public.custom_request_status_history w
   'El historial de estados registra cada cambio');
 select public.change_custom_request_status(tests.id('req'), 'in_production', 'Inicio de producción');
 select tests.throws($$select public.change_custom_request_status(tests.id('req'), 'delivered')$$, 'No se pueden saltar estados de producción');
+select tests.logout();
+select tests.login('cli_a');
+insert into tests.ids (key, id) select 'pay2', public.submit_custom_payment(tests.id('order'), 'yape', 'OP200');
+select tests.ok((select amount_cents = 16500 and kind = 'balance' from public.payments where id = tests.id('pay2')), 'El saldo informado es el total menos lo ya pagado');
+select tests.logout();
+select tests.login('owner');
+select public.verify_manual_payment(tests.id('pay2'), true);
+select tests.logout();
+select tests.ok((select status = 'paid' from public.orders where id = tests.id('order')), 'Con el saldo verificado el pedido personalizado queda pagado');
+select tests.login('cli_a');
+select tests.throws($$select public.submit_custom_payment(tests.id('order'), 'yape', 'OP201')$$, 'Un pedido pagado no admite más pagos');
 select tests.logout();
 
 -- 8. Fase 3: tienda pública, checkout de invitado y pago manual ------------------------------------

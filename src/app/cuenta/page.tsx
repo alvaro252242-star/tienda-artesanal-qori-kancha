@@ -1,3 +1,4 @@
+import { CUSTOM_STATUS, type CustomStatus } from "@/modules/custom/labels";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -18,7 +19,7 @@ async function Account() {
     ? await Promise.all([
         supabase.from("orders").select("number, status, total_cents, currency, created_at, is_test")
           .eq("customer_id", customer.id).neq("channel", "custom").order("created_at", { ascending: false }).limit(20),
-        supabase.from("custom_requests").select("number, product_kind, status, created_at")
+        supabase.from("custom_requests").select("id, number, product_kind, status, created_at")
           .eq("customer_id", customer.id).order("created_at", { ascending: false }).limit(20),
       ])
     : [{ data: [] }, { data: [] }];
@@ -57,12 +58,14 @@ async function Account() {
           {requests?.length ? (
             <ul className="mt-4 divide-y divide-beige border-y border-beige">
               {requests.map((r) => (
-                <li key={r.number} className="flex justify-between gap-4 py-4">
-                  <span>
-                    <span className="font-medium">{r.number}</span>
-                    <span className="block text-sm text-ink-muted">{r.product_kind}</span>
-                  </span>
-                  <span className="text-right text-sm text-ink-muted">{CUSTOM_STATUS[r.status] ?? r.status}</span>
+                <li key={r.number}>
+                  <Link href={`/cuenta/personalizados/${r.id}`} className="flex justify-between gap-4 py-4 hover:text-brown">
+                    <span>
+                      <span className="font-medium">{r.number}</span>
+                      <span className="block text-sm text-ink-muted">{r.product_kind}</span>
+                    </span>
+                    <span className="text-right text-sm text-ink-muted">{CUSTOM_STATUS[r.status as CustomStatus] ?? r.status}</span>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -83,7 +86,6 @@ async function Account() {
         <div>
           <h2 className="eyebrow">Próximamente</h2>
           <ul className="mt-4">
-            <PendingModule title="Detalle de solicitudes: cotizaciones y diseños" phase="Fase 4" />
             <PendingModule title="Direcciones" phase="Fase 4" />
             <PendingModule title="Favoritos" phase="Fase 4" />
           </ul>
@@ -93,12 +95,7 @@ async function Account() {
   );
 }
 
-const CUSTOM_STATUS: Record<string, string> = {
-  received: "Recibida", in_review: "En revisión", needs_info: "Necesitamos información", quote_sent: "Cotización enviada",
-  awaiting_approval: "Esperando tu aprobación", awaiting_deposit: "Esperando anticipo", approved: "Aprobada",
-  in_production: "En producción", quality_check: "Control de calidad", finished: "Terminada",
-  preparing_shipment: "Preparando envío", shipped: "Enviada", delivered: "Entregada", cancelled: "Cancelada",
-};
+
 
 export default function AccountPage() {
   return <Suspense fallback={<div className="flex-1" />}><Account /></Suspense>;
