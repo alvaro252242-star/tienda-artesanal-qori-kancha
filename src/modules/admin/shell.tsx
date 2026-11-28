@@ -7,6 +7,8 @@ export const ADMIN_NAV = [
   { href: "/admin/pedidos", label: "Pedidos" },
   { href: "/admin/pagos", label: "Pagos por verificar" },
   { href: "/admin/personalizados", label: "Personalizados" },
+  { href: "/admin/clientes", label: "Clientes" },
+  { href: "/admin/finanzas", label: "Finanzas" },
   { href: "/admin/categorias", label: "Categorías" },
   { href: "/admin/configuracion", label: "Pagos y entregas" },
   { href: "/", label: "Ver tienda" },

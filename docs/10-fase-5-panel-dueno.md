@@ -13,6 +13,8 @@ Fecha: 28 de noviembre de 2026. Se adelantó a pedido del dueño, antes de la Fa
 | Pagos por verificar | Aprobar o rechazar pagos informados. Al aprobar se descuenta el stock una sola vez |
 | Categorías | Árbol con edición en línea, nueva categoría o subcategoría, archivar y restaurar |
 | Personalizados | Solicitudes de "Crea tu artesanía" agrupadas (por atender, esperando al cliente, en taller, cerradas). Detalle con fotos de referencia (enlaces privados de 1 hora), cotizador por líneas con envío, anticipo, días y vigencia; propuestas de diseño con imágenes (marcadas si son IA); conversación, pedir información, notas internas, estados e historial |
+| Clientes | Lista con búsqueda (nombre, correo, teléfono), con cuenta e invitados, total pagado, compras y personalizados. Ficha con pedidos, solicitudes, direcciones, WhatsApp y edición de nombre, teléfono, país y segmento |
+| Finanzas | Periodos (7 y 30 días, este mes, mes anterior, este año): cobrado con pagos verificados, pedidos pagados, ticket promedio, costo de productos (avisa si falta el costo de alguna variante), gastos y resultado. Gráfico de cobros por día con tabla, lo más vendido y registro de gastos. Nada en modo prueba cuenta |
 | Pagos y entregas | Activar Yape, Plin y transferencia con sus instrucciones (no se activan sin instrucciones), opciones de entrega, datos de la tienda y modo prueba |
 
 Todo pasa por las reglas de la base (RLS y `has_permission`): la web no salta ningún permiso. Un producto solo se publica cuando el dueño pulsa "Publicar".
@@ -28,6 +30,12 @@ Línea de tiempo del avance, cotización con "Aceptar" o "No por ahora", propues
 - Cuando el cliente escribe, el taller recibe aviso y, si se le había pedido información, la solicitud vuelve sola a "En revisión".
 - El personal puede quitar imágenes de una propuesta mientras sigue en borrador.
 
+## Base de datos (`supabase/migrations/20261129010000_clientes_finanzas.sql`)
+
+- `expenses`: gastos del negocio (ver con `finance.view`, registrar o borrar con `finance.manage`, con auditoría).
+- `finance_summary`, `finance_daily`, `finance_top_products`: cálculos en la base, solo con `finance.view`.
+- `customer_overview`: lista de clientes con su historial, solo con `customers.view`.
+
 ## Movimiento y estética
 
 Animaciones suaves y lentas, todas desactivadas si el sistema pide "reducir movimiento": aparición de secciones al hacer scroll, nichos que se elevan con luz cálida al pasar el cursor, íconos con vaivén lento, brillo que recorre los listones de madera, subrayado que crece en el menú y entrada suave de página. Cabecera fija con fondo difuminado.
@@ -40,7 +48,7 @@ Animaciones suaves y lentas, todas desactivadas si el sistema pide "reducir movi
 | `/admin` sin sesión | Redirige a `/ingresar?siguiente=%2Fadmin` |
 | `/admin` con usuario sin rol | "No tienes permiso" (comprobado por el dueño) |
 | `/admin` con rol de dueño | Entra (comprobado por el dueño) |
-| `supabase/tests/rls_y_reglas.sql` en base local | 85 de 85 (9 nuevas: monto de anticipo y saldo calculado por la base, pago duplicado, otro cliente no paga ni escribe, respuesta del cliente vuelve a revisión, aviso al dueño, pedido pagado no admite más pagos) |
+| `supabase/tests/rls_y_reglas.sql` | 85 de 85 en Supabase el 28/11/2026; 96 de 96 en local con clientes y finanzas (11 nuevas: ingresos sin modo prueba, pedidos, gastos, serie diaria, más vendidos, historial de clientes, trabajador o cliente sin permiso no ve finanzas ni clientes ni registra gastos). Antes: 85 (9 nuevas: monto de anticipo y saldo calculado por la base, pago duplicado, otro cliente no paga ni escribe, respuesta del cliente vuelve a revisión, aviso al dueño, pedido pagado no admite más pagos) |
 | Aviso "Date.now() durante el prerender" en `/admin`, `/cuenta`, `/trabajo` | Corregido: la sesión siempre se lee en tiempo de petición |
 
 ## Qué debe probar el dueño en la web
@@ -50,9 +58,9 @@ Animaciones suaves y lentas, todas desactivadas si el sistema pide "reducir movi
 3. Pagos y entregas: activar Yape o Plin con su número real en las instrucciones.
 4. Comprar ese producto desde la tienda como invitado e informar un número de operación de prueba.
 5. Pagos por verificar: aprobar el pago y comprobar que el stock baja.
-6. Pegar en el SQL Editor de Supabase `fase5-1-aplicar.sql` y luego `fase5-2-pruebas.sql` (debe decir 85 de 85).
+6. ~~Pegar `fase5-1-aplicar.sql` y `fase5-2-pruebas.sql`~~ Hecho (85 de 85). Ahora pegar `fase5-3-aplicar.sql` y `fase5-4-pruebas.sql` (debe decir 96 de 96).
 7. Con otra cuenta de cliente, enviar una solicitud en "Crea tu artesanía"; en Personalizados, cotizarla y enviarla; desde la cuenta del cliente, aceptarla e informar el anticipo; aprobarlo en Pagos por verificar.
 
 ## Pendiente de la Fase 5
 
-Clientes, finanzas, trabajadores, edición masiva y CSV.
+Trabajadores con permisos (Fase 6), edición masiva y CSV.

@@ -333,6 +333,32 @@ select tests.throws($$insert into public.custom_requests (customer_id, product_k
   'Máximo 5 solicitudes personalizadas por día');
 select tests.logout();
 
+-- 9. Fase 5: clientes y finanzas ------------------------------------------------------------------
+-- Hasta aquí: pedido personalizado real (26500 cobrados en 2 pagos) y pedido de invitado en modo prueba (12000, no cuenta).
+select tests.login('owner');
+insert into public.expenses (category, description, amount_cents) values ('materiales', 'Arcilla y esmaltes', 5000);
+select tests.ok((select revenue_cents = 26500 and payments_count = 2 from public.finance_summary(current_date - 1, current_date + 1) where currency = 'PEN'),
+  'Finanzas: ingresos = pagos aprobados reales, sin los de modo prueba');
+select tests.ok((select orders_count = 1 and sales_cents = 26500 and expenses_cents = 5000 from public.finance_summary(current_date - 1, current_date + 1) where currency = 'PEN'),
+  'Finanzas: pedidos pagados y gastos del periodo');
+select tests.ok((select sum(revenue_cents) = 26500 from public.finance_daily(current_date - 1, current_date + 1)), 'Finanzas: ingresos por día suman lo mismo');
+select tests.ok((select count(*) >= 1 from public.finance_top_products(current_date - 1, current_date + 1)), 'Finanzas: productos más vendidos');
+select tests.ok((select spent_cents = 26500 and paid_orders = 1 and custom_requests >= 1 from public.customer_overview('cliente a') where email like 'cli_a.%'
+   union all select spent_cents = 26500 from public.customer_overview(null) where email like 'cli_a.%' limit 1),
+  'Clientes: historial de compras y solicitudes');
+select tests.ok((select is_registered = false and spent_cents = 0 and orders_count = 0 from public.customer_overview('invitado@') limit 1),
+  'Clientes: los invitados aparecen, y sus compras de prueba no cuentan');
+select tests.logout();
+select tests.login('staff_inv');
+select tests.throws($$select * from public.finance_summary(current_date, current_date)$$, 'Trabajador sin finance.view no ve finanzas');
+select tests.throws($$select * from public.customer_overview()$$, 'Trabajador sin customers.view no lista clientes');
+select tests.ok((select count(*) = 0 from public.expenses), 'Trabajador sin finanzas no ve gastos');
+select tests.throws($$insert into public.expenses (category, description, amount_cents) values ('otros', 'Gasto falso', 100)$$, 'Trabajador sin finance.manage no registra gastos');
+select tests.logout();
+select tests.login('cli_a');
+select tests.throws($$select * from public.finance_summary(current_date, current_date)$$, 'Un cliente no ve finanzas');
+select tests.logout();
+
 -- Resultado: lanza un error con el resumen para deshacer todo lo anterior.
 do $$
 declare v_total int; v_fail int; v_report text;
