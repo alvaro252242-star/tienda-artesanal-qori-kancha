@@ -21,6 +21,9 @@ export function SiteFooter() {
           <Link href="/crea-tu-artesania" className="text-beige hover:text-warm-white">
             Crea tu artesanía
           </Link>
+          <Link href="/seguimiento" className="text-beige hover:text-warm-white">
+            Seguimiento de pedido
+          </Link>
         </nav>
       </div>
     </footer>

@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
 import { CraftIcon } from "@/components/icons/craft-icon";
+import { buttonClasses } from "@/components/ui/button";
 import { Niche } from "@/components/ui/niche";
+import { getAccess } from "@/lib/auth/session";
+import { findCategory, getCategories, getProduct } from "@/modules/catalog/queries";
+import { CustomRequestForm } from "@/modules/custom/request-form";
 
 export const metadata: Metadata = {
   title: "Crea tu artesanía",
@@ -31,7 +37,7 @@ const journey = [
   ["Control de calidad y envío", "Revisamos la pieza terminada, la empacamos y te enviamos el seguimiento."],
 ] as const;
 
-export default function CreateYourCraftPage() {
+export default function CreateYourCraftPage({ searchParams }: PageProps<"/crea-tu-artesania">) {
   return (
     <>
       <section className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-14 sm:px-8 lg:grid-cols-12 lg:py-24">
@@ -88,17 +94,47 @@ export default function CreateYourCraftPage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8">
-        <div className="border border-beige p-8 sm:p-12">
-          <p className="eyebrow">Solicitudes en línea</p>
-          <h2 className="mt-3 font-display text-3xl font-medium">El formulario se habilitará con las cuentas de cliente</h2>
-          <p className="mt-3 max-w-2xl text-ink-muted">
-            Cada solicitud se responde dentro de tu cuenta, donde podrás ver la
-            cotización, aprobar el diseño y seguir la producción. Estamos
-            terminando ese sistema; esta página se activará en cuanto esté listo.
-          </p>
+      <section id="solicitud" className="mx-auto max-w-4xl scroll-mt-8 px-5 py-16 sm:px-8">
+        <p className="eyebrow">Solicitud</p>
+        <h2 className="mt-3 font-display text-4xl font-medium">Cuéntanos tu idea</h2>
+        <div className="mt-10">
+          <Suspense fallback={<p className="text-ink-muted">Cargando formulario…</p>}>
+            <RequestSection searchParams={searchParams} />
+          </Suspense>
         </div>
       </section>
     </>
+  );
+}
+
+async function RequestSection({ searchParams }: { searchParams: PageProps<"/crea-tu-artesania">["searchParams"] }) {
+  const [access, sp, roots] = await Promise.all([getAccess(), searchParams, getCategories()]);
+  if (!access) {
+    return (
+      <div className="border border-beige p-8 sm:p-12">
+        <p className="max-w-2xl text-ink-muted">
+          Cada solicitud se responde dentro de tu cuenta, donde verás la cotización, aprobarás el diseño
+          y seguirás la producción. Ingresa o crea tu cuenta para enviarla.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-4">
+          <Link href="/ingresar?siguiente=/crea-tu-artesania%23solicitud" className={buttonClasses("primary")}>Ingresar</Link>
+          <Link href="/registro" className={buttonClasses("secondary")}>Crear cuenta</Link>
+        </div>
+      </div>
+    );
+  }
+  const slug = typeof sp.producto === "string" ? sp.producto.slice(0, 120) : null;
+  const product = slug ? await getProduct(slug) : null;
+  const productCategory = product ? await findCategory(product.category.slug) : null;
+  const categories = roots
+    .filter((c) => c.acceptsCustomRequests && /^[0-9a-f-]{36}$/.test(c.id))
+    .map((c) => ({ id: c.id, name: c.name }));
+  const rootId = productCategory ? (productCategory.trail[0] ?? productCategory.category).id : undefined;
+  return (
+    <CustomRequestForm
+      userId={access.userId}
+      categories={categories}
+      defaults={{ productKind: product ? `Basado en: ${product.name}` : undefined, categoryId: rootId }}
+    />
   );
 }

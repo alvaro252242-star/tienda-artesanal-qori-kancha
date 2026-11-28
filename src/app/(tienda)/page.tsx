@@ -3,12 +3,12 @@ import Link from "next/link";
 import { CraftIcon } from "@/components/icons/craft-icon";
 import { buttonClasses } from "@/components/ui/button";
 import { Niche } from "@/components/ui/niche";
-import { initialCategories } from "@/modules/catalog/initial-categories";
+import { ProductGrid } from "@/components/catalog/product-card";
+import { getCategories, searchProducts } from "@/modules/catalog/queries";
 
 /*
- * Portada (vista previa). La tienda con productos reales se construye en la
- * Fase 3 sobre la base de datos de la Fase 2. Todos los enlaces llevan a
- * páginas existentes; no hay botones de compra todavía.
+ * Portada. Categorías y novedades salen de la base de datos (en caché unos minutos).
+ * Si todavía no hay productos publicados, la sección de novedades no se muestra.
  */
 
 const heroPieces = ["ceramic", "handbag", "backpack", "textile", "decor", "souvenir"] as const;
@@ -20,7 +20,11 @@ const customSteps = [
   ["La creamos a mano", "Sigue la producción con fotos del proceso hasta la entrega."],
 ] as const;
 
-export default function Home() {
+export default async function Home() {
+  const [categories, { products: latest }] = await Promise.all([
+    getCategories(),
+    searchProducts({ sort: "newest" }),
+  ]);
   return (
     <>
       <section className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-14 sm:px-8 lg:grid-cols-12 lg:gap-16 lg:py-24">
@@ -35,7 +39,7 @@ export default function Home() {
           </p>
           <p className="mt-6 max-w-md text-lg leading-relaxed text-ink-muted">
             Cerámica, bolsos, mochilas, textiles, decoración, recuerdos y piezas
-            creadas a pedido. Estamos preparando la tienda online.
+            creadas a pedido.
           </p>
           <div className="mt-10 flex flex-wrap gap-4">
             <Link href="#categorias" className={buttonClasses("primary")}>
@@ -71,7 +75,7 @@ export default function Home() {
           </div>
 
           <ul className="mt-12 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
-            {initialCategories.map((c) => (
+            {categories.map((c) => (
               <li key={c.slug}>
                 <Link href={`/categorias/${c.slug}`} className="group block">
                   <Niche className="aspect-square">
@@ -84,8 +88,8 @@ export default function Home() {
                     {c.name}
                   </h3>
                   <p className="mt-1 text-sm text-ink-muted">
-                    {c.subcategories.length > 0
-                      ? c.subcategories.slice(0, 3).join(" · ")
+                    {c.children.length > 0
+                      ? c.children.slice(0, 3).map((s) => s.name).join(" · ")
                       : "Creadas a pedido"}
                   </p>
                 </Link>
@@ -94,6 +98,25 @@ export default function Home() {
           </ul>
         </div>
       </section>
+
+      {latest.length > 0 && (
+        <section className="border-t border-beige">
+          <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:py-24">
+            <div className="flex items-end justify-between gap-6">
+              <div>
+                <p className="eyebrow">Novedades</p>
+                <h2 className="mt-3 font-display text-4xl font-medium sm:text-5xl">Recién llegadas al taller</h2>
+              </div>
+              <Link href="/buscar?orden=newest" className="hidden text-sm text-brown underline-offset-4 hover:underline sm:inline">
+                Ver más
+              </Link>
+            </div>
+            <div className="mt-12">
+              <ProductGrid products={latest.slice(0, 8)} />
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="bg-brown text-warm-white">
         <div className="wood-slats h-3" aria-hidden />
