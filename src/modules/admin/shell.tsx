@@ -2,7 +2,7 @@ import { PanelShell } from "@/components/layout/panel-shell";
 import type { Access } from "@/lib/auth/session";
 
 /** Menú del panel. Cada entrada se muestra solo a quien tiene el permiso que la página exige. */
-export const ADMIN_NAV: { href: string; label: string; perm: string | null; ownerOnly?: boolean; hint?: string }[] = [
+export const ADMIN_NAV: { href: string; label: string; perm: string | string[] | null; ownerOnly?: boolean; hint?: string }[] = [
   { href: "/admin", label: "Resumen", perm: null, ownerOnly: true },
   { href: "/admin/caja", label: "Caja", perm: "pos.sell", hint: "Vender en la tienda física con el mismo stock de la web" },
   { href: "/admin/productos", label: "Productos", perm: "catalog.view", hint: "Catálogo, fotos, precios y existencias" },
@@ -14,15 +14,18 @@ export const ADMIN_NAV: { href: string; label: string; perm: string | null; owne
   { href: "/admin/clientes", label: "Clientes", perm: "customers.view", hint: "Historial de compras de cada cliente" },
   { href: "/admin/resenas", label: "Reseñas", perm: "catalog.manage", hint: "Aprobar o rechazar opiniones" },
   { href: "/admin/devoluciones", label: "Devoluciones", perm: "returns.manage", hint: "Aprobar, recibir y reingresar al stock" },
+  { href: "/admin/contenido", label: "Contenido de la web", perm: ["cms.edit", "cms.publish"], hint: "Portada, barra de anuncios y textos, con borradores y programación" },
+  { href: "/admin/reportes", label: "Reportes", perm: "reports.view", hint: "Ventas por producto, categoría, canal o fecha, exportables" },
   { href: "/admin/finanzas", label: "Finanzas", perm: "finance.view", hint: "Ingresos, costos, gastos y ganancia" },
   { href: "/admin/equipo", label: "Equipo", perm: "users.manage", hint: "Trabajadores y sus permisos" },
   { href: "/admin/categorias", label: "Categorías", perm: "catalog.manage", hint: "Ordenar y editar las categorías" },
   { href: "/admin/configuracion", label: "Pagos y entregas", perm: "settings.manage", hint: "Métodos de pago, zonas y costos de envío" },
+  { href: "/admin/avisos", label: "Avisos", perm: null, hint: "Lo que necesita tu atención" },
 ];
 
 /** Herramientas a las que llega esta persona, según sus permisos reales. */
 export function navFor(me: Access) {
-  return ADMIN_NAV.filter((n) => (n.ownerOnly ? me.isOwner : n.perm === null || me.permissions.includes(n.perm)));
+  return ADMIN_NAV.filter((n) => (n.ownerOnly ? me.isOwner : n.perm === null || [n.perm].flat().some((p) => me.permissions.includes(p))));
 }
 
 export function AdminShell({ me, children }: { me: Access; children: React.ReactNode }) {

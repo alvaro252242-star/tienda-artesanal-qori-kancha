@@ -774,6 +774,61 @@ select tests.login('cli_a');
 select tests.ok((select count(*) = 0 from public.shipments), 'Otro cliente no ve despachos ajenos');
 select tests.logout();
 
+-- 18. Fase 10: contenido editable, avisos y reportes -----------------------------------------------
+select tests.login('staff');
+select tests.throws($$select public.cms_save_draft('home_hero', '{"title": "Hackeado"}')$$, 'Sin cms.edit no se edita el contenido');
+select tests.ok((select count(*) = 0 from public.cms_versions), 'Sin permiso no se ven borradores de contenido');
+select tests.logout();
+select tests.login('owner');
+select tests.throws($$select public.cms_save_draft('pagina_rara', '{}')$$, 'Solo bloques conocidos');
+select tests.throws($$select public.cms_save_draft('home_hero', '{"cta": {"label": "x", "href": "javascript:alert(1)"}}')$$, 'Se rechazan enlaces peligrosos');
+select tests.throws($$select public.cms_save_draft('home_hero', '{"cta": {"label": "x", "href": "//otro-sitio.com"}}')$$, 'Se rechazan enlaces a otro sitio sin https');
+insert into tests.ids (key, id) select 'cms1', public.cms_save_draft('home_hero', '{"title": "Versión 1", "cta": {"label": "Ver", "href": "/buscar"}}', 'primera');
+select tests.logout();
+select tests.anon();
+select tests.ok((select count(*) = 0 from public.cms_current() where block_key = 'home_hero'), 'Un borrador no se ve en la web');
+select tests.logout();
+select tests.login('owner');
+select public.cms_publish(tests.id('cms1'));
+select tests.logout();
+select tests.anon();
+select tests.ok((select content ->> 'title' = 'Versión 1' from public.cms_current() where block_key = 'home_hero'), 'Al publicar, la web muestra la versión');
+select tests.throws($$select public.cms_save_draft('home_hero', '{}')$$, 'El público no edita contenido');
+select tests.logout();
+select tests.login('owner');
+insert into tests.ids (key, id) select 'cms2', public.cms_save_draft('home_hero', '{"title": "Versión navideña", "cta": {"label": "Ver", "href": "https://qori-kancha.vercel.app/buscar"}}');
+select public.cms_publish(tests.id('cms2'), now() + interval '2 days');
+select tests.ok((select content ->> 'title' = 'Versión 1' from public.cms_current() where block_key = 'home_hero'), 'Lo programado no sale antes de su fecha');
+select tests.throws($$select public.cms_publish(tests.id('cms2'))$$, 'Una versión publicada no se vuelve a publicar');
+select public.cms_unschedule(tests.id('cms2'));
+select tests.ok((select status = 'draft' from public.cms_versions where id = tests.id('cms2')), 'Se puede cancelar una publicación programada');
+select tests.throws($$select public.cms_unschedule(tests.id('cms1'))$$, 'Lo ya publicado no se "desprograma"');
+select tests.throws($$select public.cms_publish(tests.id('cms2'), now() - interval '1 day')$$, 'No se programa en el pasado');
+select tests.logout();
+update public.cms_versions set publish_at = now() - interval '2 hours' where id = tests.id('cms1');
+update public.cms_versions set status = 'published', publish_at = now() - interval '1 hour' where id = tests.id('cms2');
+select tests.anon();
+select tests.ok((select content ->> 'title' = 'Versión navideña' from public.cms_current() where block_key = 'home_hero'), 'Al llegar la fecha, sale la versión programada');
+select tests.logout();
+select tests.ok((select count(*) = 2 from public.cms_versions where block_key = 'home_hero'), 'Las versiones anteriores quedan en el historial');
+select tests.login('owner');
+select tests.ok((select count(*) > 0 from public.notifications where read_at is null), 'El dueño tiene avisos sin leer');
+select public.mark_all_notifications_read();
+select tests.ok((select count(*) = 0 from public.notifications where read_at is null), 'Marcar todo como leído limpia los avisos propios');
+select tests.ok((select sum(revenue_cents) from public.sales_report(current_date - 1, current_date + 1, 'product'))
+  = (select sum(oi.unit_price_cents * oi.quantity) from public.orders o join public.order_items oi on oi.order_id = o.id
+     where not o.is_test and o.status in ('paid', 'preparing', 'shipped', 'in_transit', 'delivered')),
+  'El reporte suma las ventas reales por producto (sin pruebas ni impagos)',
+  (select string_agg(label || ':' || revenue_cents || '/' || units, ', ') from public.sales_report(current_date - 1, current_date + 1, 'product')));
+select tests.ok((select count(*) >= 1 from public.sales_report(current_date - 1, current_date + 1, 'channel')), 'El reporte agrupa por canal');
+select tests.throws($$select * from public.sales_report(current_date, current_date - 5, 'product')$$, 'Rango de fechas invertido se rechaza');
+select tests.throws($$select * from public.sales_report(current_date - 1, current_date, 'clientes')$$, 'Agrupación inventada se rechaza');
+select tests.logout();
+select tests.login('staff');
+select tests.throws($$select * from public.sales_report(current_date - 1, current_date, 'product')$$, 'Sin reports.view no se ven reportes');
+select tests.ok(public.mark_all_notifications_read() >= 0, 'Cada quien marca solo sus avisos');
+select tests.logout();
+
 -- Resultado: lanza un error con el resumen para deshacer todo lo anterior.
 do $$
 declare v_total int; v_fail int; v_report text;

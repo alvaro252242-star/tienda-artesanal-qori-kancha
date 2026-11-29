@@ -19,3 +19,9 @@ export function catalogImageUrl(path: string | null | undefined) {
   if (!path || !supabaseUrl) return null;
   return `${supabaseUrl}/storage/v1/object/public/catalog/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
+
+/** URL pública de un archivo del bucket "cms" (imágenes de la portada). */
+export function cmsImageUrl(path: string | null | undefined) {
+  if (!path || !supabaseUrl) return null;
+  return `${supabaseUrl}/storage/v1/object/public/cms/${path.split("/").map(encodeURIComponent).join("/")}`;
+}

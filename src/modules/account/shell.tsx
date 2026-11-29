@@ -8,6 +8,7 @@ export function AccountShell({ me, children }: { me: Access; children: React.Rea
     { href: "/cuenta/favoritos", label: "Favoritos" },
     { href: "/cuenta/resenas", label: "Reseñas" },
     { href: "/cuenta/devoluciones", label: "Devoluciones" },
+    { href: "/cuenta/avisos", label: "Avisos" },
     ...(me.isStaff ? [{ href: "/trabajo", label: "Panel de trabajo" }] : []),
     ...(me.isOwner ? [{ href: "/admin", label: "Panel del dueño" }] : []),
   ];

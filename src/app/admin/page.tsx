@@ -11,7 +11,7 @@ import { AdminShell, AdminTitle } from "@/modules/admin/shell";
 export const metadata: Metadata = { title: "Panel del dueño", robots: { index: false } };
 
 const later: [string, string][] = [
-  ["Pasarela de pagos y envíos", "Fase 9"], ["CMS y automatizaciones", "Fase 10"],
+  ["Pasarela de pago con tarjeta (cuando tengas cuenta)", "Fase 9"], ["Correos automáticos (cuando se conecte Resend)", "Fase 10"],
 ];
 
 function hoursAgo(h: number) {
@@ -25,7 +25,7 @@ async function Dashboard() {
   const supabase = await createClient();
   const count = (q: PromiseLike<{ count: number | null }>) => q.then((r) => r.count ?? 0);
   const today = hoursAgo(24);
-  const [published, drafts, pendingPayments, toPrepare, newRequests, paidToday, methods] = await Promise.all([
+  const [published, drafts, pendingPayments, toPrepare, newRequests, paidToday, methods, unread] = await Promise.all([
     count(supabase.from("products").select("id", { count: "exact", head: true }).eq("status", "published")),
     count(supabase.from("products").select("id", { count: "exact", head: true }).eq("status", "draft")),
     count(supabase.from("payments").select("id", { count: "exact", head: true }).eq("status", "pending_verification")),
@@ -34,12 +34,14 @@ async function Dashboard() {
     supabase.from("orders").select("total_cents").in("status", ["paid", "preparing", "shipped", "in_transit", "delivered"])
       .eq("is_test", false).gte("created_at", today),
     supabase.from("payment_methods_config").select("key").eq("enabled", true).eq("available_online", true),
+    count(supabase.from("notifications").select("id", { count: "exact", head: true }).eq("recipient_id", me.userId).is("read_at", null)),
   ]);
   const salesToday = (paidToday.data ?? []).reduce((s, o) => s + Number(o.total_cents), 0);
   const cards = [
     { label: "Pagos por verificar", value: pendingPayments, href: "/admin/pagos", alert: pendingPayments > 0 },
     { label: "Pedidos pagados por preparar", value: toPrepare, href: "/admin/pedidos?estado=paid", alert: toPrepare > 0 },
     { label: "Solicitudes personalizadas nuevas", value: newRequests, href: "/admin/personalizados", alert: newRequests > 0 },
+    { label: "Avisos sin leer", value: unread, href: "/admin/avisos", alert: unread > 0 },
     { label: "Ventas últimas 24 h", value: formatMoney(salesToday), href: "/admin/pedidos" },
     { label: "Productos publicados", value: published, href: "/admin/productos?estado=published" },
     { label: "Borradores", value: drafts, href: "/admin/productos?estado=draft" },

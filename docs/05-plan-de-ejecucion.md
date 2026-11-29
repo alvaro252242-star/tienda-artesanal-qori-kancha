@@ -13,7 +13,7 @@ Cada fase termina con: pruebas, corrección de errores, verificación de integra
 | **7** ✅ | Inventario avanzado (ubicaciones, conteos, transferencias, escáner), producción artesanal y personalizada con fotos de proceso, POS con caja | Venta en POS descuenta el mismo stock que ve la tienda online | Fase 5–6 |
 | **8** ✅ | Editor de fotos IA (proveedores intercambiables, aprobación humana, original intacto) (`14-fase-8-editor-fotos-ia.md`; vista 360 retirada a pedido del dueño) | Flujo foto original → propuesta → aprobación → catálogo | Proveedor de IA |
 | **9** 🔶 | Pagos (Mercado Pago u otra pasarela, webhooks firmados), envíos, monedas PEN/USD (EUR preparado), aduanas (`15-fase-9-envios-monedas.md`: envíos, aduana y monedas listos; pasarela pendiente de cuenta) | Pago de prueba verificado por webhook; nunca por captura | Cuenta de pasarela |
-| **10** | CMS por bloques con borradores, versiones, aprobación y programación; notificaciones; correos vía Resend; automatizaciones con reintentos; reportes | Cambio de banner sin romper el diseño; correo real enviado | Resend, dominio |
+| **10** 🔶 | CMS por bloques con borradores, versiones, aprobación y programación; notificaciones; correos vía Resend; automatizaciones con reintentos; reportes | Cambio de banner sin romper el diseño; correo real enviado (`16-fase-10-contenido-avisos-reportes.md`: contenido, avisos y reportes listos; correos pendientes de Resend) | Resend, dominio |
 | **11** | Pruebas integrales (Playwright), auditoría de seguridad, rendimiento, backups, despliegue a producción en Vercel con dominio | Checklist de lanzamiento | Todo lo anterior |
 
 ## Riesgos y cómo se manejan
