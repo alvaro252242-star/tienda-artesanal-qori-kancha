@@ -436,6 +436,60 @@ select tests.login('cli_a');
 select tests.ok((select count(*) >= 1 from public.notifications where type like 'return_%'), 'El cliente recibe avisos de su devolución');
 select tests.logout();
 
+-- 11. Fase 6: trabajadores con permisos individuales ------------------------------------------------
+select tests.login('staff');
+select tests.throws($$select * from public.staff_directory()$$, 'Sin users.manage no se ve el equipo');
+select tests.throws($$select public.staff_add('cli_b.prueba@qorikancha.invalid', 'x')$$, 'Sin users.manage no se dan de alta trabajadores');
+select tests.logout();
+select tests.login('owner');
+select tests.throws($$select public.staff_add('nadie@qorikancha.invalid')$$, 'Solo se da de alta a quien ya tiene cuenta');
+insert into tests.ids (key, id) select 'emp_b', public.staff_add('CLI_B.prueba@qorikancha.invalid', 'Tejedora');
+select public.staff_set_permissions(tests.id('emp_b'), array['orders.view', 'orders.notes', 'finance.view']);
+insert into tests.ids (key, id) select 'emp_inv', id from public.employees where profile_id = tests.id('staff_inv');
+insert into tests.ids (key, id) select 'emp_owner', id from public.employees where profile_id = tests.id('owner');
+select public.staff_set_permissions(tests.id('emp_inv'), array['inventory.adjust', 'catalog.manage', 'custom.view', 'users.manage']);
+select tests.throws($$select public.staff_set_permissions(tests.id('emp_b'), array['no.existe'])$$, 'No se aceptan permisos inventados');
+select tests.logout();
+select tests.login('cli_b');
+select tests.ok('staff' = any (public.my_roles()), 'El nuevo trabajador recibe el rol de trabajador');
+select tests.ok(public.my_permissions() @> array['orders.notes', 'finance.view', 'catalog.view'],
+  'El trabajador tiene sus permisos individuales más los básicos');
+select tests.ok((select count(*) = 1 from public.notifications where type = 'staff_added'), 'El trabajador recibe aviso de su alta');
+select tests.logout();
+select tests.login('staff_inv');
+select tests.ok((select count(*) >= 4 from public.staff_directory()), 'Un encargado con users.manage ve al equipo');
+select public.staff_set_permissions(tests.id('emp_b'), array['orders.view', 'pos.sell']);
+select tests.throws($$select public.staff_set_permissions(tests.id('emp_b'), array['finance.manage'])$$,
+  'Un encargado no puede dar permisos sensibles');
+select tests.throws($$select public.staff_set_permissions(tests.id('emp_inv'), array['inventory.adjust', 'pos.sell'])$$,
+  'Un encargado no puede cambiar sus propios permisos');
+select tests.throws($$select public.staff_set_permissions(tests.id('emp_owner'), array['pos.sell'])$$,
+  'Un encargado no toca los permisos del dueño');
+select tests.throws($$insert into public.employee_permissions (employee_id, permission_id)
+  select tests.id('emp_b'), id from public.permissions where key = 'finance.manage'$$,
+  'Ni por la API directa se asignan permisos sensibles');
+delete from public.employee_permissions where employee_id = tests.id('emp_b');
+select tests.ok((select count(*) = 3 from public.employee_permissions where employee_id = tests.id('emp_b')),
+  'Por la API directa un encargado no borra permisos (solo con las funciones del panel)');
+select tests.throws($$select public.staff_set_active(tests.id('emp_owner'), false)$$, 'Nadie desactiva al dueño');
+select tests.throws($$select public.staff_set_active(tests.id('emp_inv'), false)$$, 'Un encargado no se desactiva a sí mismo');
+select tests.throws($$update public.employees set position = 'x' where id = tests.id('emp_owner')$$, 'Un encargado no edita la ficha del dueño');
+select public.staff_set_active(tests.id('emp_b'), false);
+select tests.logout();
+select tests.ok((select array_agg(p.key order by p.key) = array['finance.view', 'orders.view', 'pos.sell']
+  from public.employee_permissions ep join public.permissions p on p.id = ep.permission_id where ep.employee_id = tests.id('emp_b')),
+  'El encargado cambió solo lo no sensible y el permiso sensible del dueño se conservó');
+select tests.login('cli_b');
+select tests.ok(not ('staff' = any (public.my_roles())) and cardinality(public.my_permissions()) = 0,
+  'Un trabajador desactivado pierde el acceso y todos sus permisos');
+select tests.logout();
+select tests.login('owner');
+select public.staff_set_active(tests.id('emp_b'), true);
+select tests.logout();
+select tests.login('cli_b');
+select tests.ok('pos.sell' = any (public.my_permissions()), 'Al reactivarlo recupera sus permisos guardados');
+select tests.logout();
+
 -- Resultado: lanza un error con el resumen para deshacer todo lo anterior.
 do $$
 declare v_total int; v_fail int; v_report text;

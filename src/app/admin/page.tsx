@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PendingModule } from "@/components/layout/panel-shell";
-import { requireOwner } from "@/lib/auth/session";
+import { requireStaff } from "@/lib/auth/session";
 import { formatMoney } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { AdminShell, AdminTitle } from "@/modules/admin/shell";
@@ -10,8 +11,7 @@ import { AdminShell, AdminTitle } from "@/modules/admin/shell";
 export const metadata: Metadata = { title: "Panel del dueño", robots: { index: false } };
 
 const later: [string, string][] = [
-  ["Personalizaciones y cotizaciones", "Fase 5"], ["Clientes", "Fase 5"], ["Finanzas", "Fase 5"],
-  ["Trabajadores y permisos", "Fase 6"], ["Inventario avanzado y producción", "Fase 7"], ["POS", "Fase 7"],
+  ["Inventario avanzado y producción", "Fase 7"], ["POS", "Fase 7"],
   ["Editor de fotos IA", "Fase 8"], ["Pasarela de pagos y envíos", "Fase 9"], ["CMS y automatizaciones", "Fase 10"],
 ];
 
@@ -20,7 +20,9 @@ function hoursAgo(h: number) {
 }
 
 async function Dashboard() {
-  const me = await requireOwner("/admin");
+  const me = await requireStaff("/admin");
+  // Los trabajadores tienen su propio inicio con las herramientas que el dueño les habilitó.
+  if (!me.isOwner) redirect("/trabajo");
   const supabase = await createClient();
   const count = (q: PromiseLike<{ count: number | null }>) => q.then((r) => r.count ?? 0);
   const today = hoursAgo(24);
