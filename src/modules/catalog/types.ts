@@ -64,5 +64,7 @@ export type ProductDetail = {
   artisan: { name: string; community: string | null; story: string | null } | null;
   variants: ProductVariant[];
   images: { url: string; alt: string; isAiGenerated: boolean }[];
+  /** Fotos reales de la vista 360, en orden de giro (vacío si no hay). */
+  spin: string[];
   attributes: { key: string; label: string; value: string }[];
 };

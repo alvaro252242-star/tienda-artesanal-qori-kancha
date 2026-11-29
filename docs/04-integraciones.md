@@ -33,7 +33,8 @@ Se listan en `.env.example` (sin valores). En local se copian a `.env.local`, qu
 | `MERCADOPAGO_ACCESS_TOKEN` | Vercel | **No** | Fase 9 |
 | `MERCADOPAGO_WEBHOOK_SECRET` | Vercel | **No** | Fase 9 |
 | `NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY` | Vercel | Sí | Fase 9 |
-| `AI_IMAGE_PROVIDER` y su clave (`*_API_KEY`) | Vercel | **No** | Fase 8 |
+| `AI_IMAGE_PROVIDER` (opcional: `off` apaga el editor) y `AI_IMAGE_MODEL` (opcional) | Vercel | No | Fase 8 ✅ |
+| `AI_GATEWAY_API_KEY` (solo fuera de Vercel; en Vercel se usa el token OIDC automático) | Local | **No** | Fase 8 ✅ |
 | `INVOICING_PROVIDER_TOKEN` | Vercel | **No** | Cuando se elija OSE/PSE |
 | `CRON_SECRET` | Vercel | **No** | Fase 10 |
 

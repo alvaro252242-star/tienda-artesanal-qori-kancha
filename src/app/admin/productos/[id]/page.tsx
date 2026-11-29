@@ -12,6 +12,9 @@ import { type AttributeDef, AttributesForm, ImageUploader, StockForm, VariantFor
 import { ProductForm } from "@/modules/admin/products/product-form";
 import { getCategoryOptions, getLocations } from "@/modules/admin/products/queries";
 import { AdminShell } from "@/modules/admin/shell";
+import { integrations } from "@/lib/env";
+import { clearSpin } from "@/modules/admin/photos/actions";
+import { type AiJob, AiJobsPanel, type OriginalPhoto, OriginalsPanel, OriginalUploader, SpinUploader } from "@/modules/admin/photos/studio";
 
 export const metadata: Metadata = { title: "Editar producto", robots: { index: false } };
 
@@ -31,19 +34,21 @@ async function Editor({ params, searchParams }: PageProps<"/admin/productos/[id]
     .from("products")
     .select(`*, variants:product_variants(id, title, sku, price_cents, compare_at_cents, option_values, weight_g, min_stock, is_active, is_default, created_at,
       cost:product_variant_costs(cost_cents), inventory(location_id, on_hand, reserved)),
-      images:product_images(id, storage_path, alt, kind, position, approved_at, is_ai_generated, created_at),
+      images:product_images(id, storage_bucket, storage_path, alt, kind, position, approved_at, is_ai_generated, created_at),
       attributes:product_attribute_values(attribute_id, value_text, value_number, value_bool, value_json)`)
     .eq("id", id)
     .maybeSingle();
   if (!p) notFound();
 
-  const [categories, locations, defsRes, movesRes] = await Promise.all([
+  const [categories, locations, defsRes, movesRes, jobsRes] = await Promise.all([
     getCategoryOptions(),
     getLocations(),
     supabase.rpc("category_attribute_tree", { p_category: p.category_id }),
     supabase.from("inventory_movements").select("quantity, type, reason, created_at, variant_id")
       .in("variant_id", (p.variants ?? []).map((v: { id: string }) => v.id).concat("00000000-0000-0000-0000-000000000000"))
       .order("created_at", { ascending: false }).limit(15),
+    supabase.from("ai_image_jobs").select("id, source_image_id, operation, instructions, status, error, result_path, created_at")
+      .eq("product_id", id).order("created_at", { ascending: false }).limit(30),
   ]);
 
   type V = {
@@ -53,8 +58,39 @@ async function Editor({ params, searchParams }: PageProps<"/admin/productos/[id]
     inventory: { location_id: string; on_hand: number; reserved: number }[];
   };
   const variants = ((p.variants ?? []) as V[]).sort((a, b) => Number(b.is_default) - Number(a.is_default) || a.created_at.localeCompare(b.created_at));
-  const images = ((p.images ?? []) as { id: string; storage_path: string; alt: string | null; kind: string; position: number; approved_at: string | null }[])
-    .filter((i) => i.kind === "catalog").sort((a, b) => a.position - b.position);
+  type Img = { id: string; storage_bucket: string; storage_path: string; alt: string | null; kind: string; position: number; approved_at: string | null; is_ai_generated: boolean; created_at: string };
+  const allImages = (p.images ?? []) as Img[];
+  const images = allImages.filter((i) => i.kind === "catalog").sort((a, b) => a.position - b.position);
+  const spinCount = allImages.filter((i) => i.kind === "angle_360").length;
+  const originalsRaw = allImages.filter((i) => i.kind === "original").sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const jobsRaw = jobsRes.data ?? [];
+  // Originales y propuestas viven en buckets privados: se muestran con enlaces firmados de 1 hora.
+  const signed = async (bucket: string, paths: string[]) => {
+    if (paths.length === 0) return new Map<string, string>();
+    const { data } = await supabase.storage.from(bucket).createSignedUrls(paths, 3600);
+    return new Map((data ?? []).flatMap((d) => (d.signedUrl && d.path ? [[d.path, d.signedUrl] as const] : [])));
+  };
+  const [origUrls, resultUrls, origMeta] = await Promise.all([
+    signed("originals", originalsRaw.map((o) => o.storage_path)),
+    signed("processed", jobsRaw.filter((j) => j.status === "ready" && j.result_path).map((j) => j.result_path as string)),
+    originalsRaw.length
+      ? supabase.storage.from("originals").list(`products/${id}`, { limit: 200 }).then((r) => r.data ?? [])
+      : Promise.resolve([]),
+  ]);
+  const sizeOf = (path: string) => {
+    const f = origMeta.find((m) => `products/${id}/${m.name}` === path);
+    const bytes = (f?.metadata as { size?: number } | null)?.size;
+    return typeof bytes === "number" ? bytes / 1024 / 1024 : null;
+  };
+  const originals: OriginalPhoto[] = originalsRaw.map((o) => ({ id: o.id, url: origUrls.get(o.storage_path) ?? null, sizeMb: sizeOf(o.storage_path), createdAt: o.created_at }));
+  const jobs: AiJob[] = jobsRaw.map((j) => {
+    const src = originalsRaw.find((o) => o.id === j.source_image_id);
+    return {
+      id: j.id, sourceId: j.source_image_id, operation: j.operation, instructions: j.instructions, status: j.status, error: j.error,
+      resultUrl: j.result_path ? resultUrls.get(j.result_path) ?? null : null, sourceUrl: src ? origUrls.get(src.storage_path) ?? null : null,
+      createdAt: j.created_at,
+    };
+  });
   type Def = { attribute_id: string; key: string; label: string; type: string; unit: string | null; options: string[]; scope: string; is_required: boolean };
   const values = (p.attributes ?? []) as { attribute_id: string; value_text: string | null; value_number: number | null; value_bool: boolean | null; value_json: unknown }[];
   const attributes: AttributeDef[] = ((defsRes.data ?? []) as Def[]).filter((d) => d.scope === "product").map((d) => {
@@ -111,6 +147,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/productos/[id]
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={catalogImageUrl(img.storage_path) ?? ""} alt={img.alt ?? ""} className="size-full object-cover" />
                     {i === 0 && <span className="absolute top-2 left-2 bg-warm-white/90 px-2 py-0.5 text-[0.65rem] uppercase">Portada</span>}
+                    {img.is_ai_generated && <span className="absolute right-2 bottom-2 bg-warm-white/90 px-2 py-0.5 text-[0.65rem]">IA</span>}
                   </div>
                   <form action={updateImage} className="flex gap-2 text-xs">
                     <input type="hidden" name="id" value={img.id} />
@@ -129,6 +166,35 @@ async function Editor({ params, searchParams }: PageProps<"/admin/productos/[id]
               ))}
             </ul>
             <div className="mt-6"><ImageUploader productId={p.id} productName={p.name} /></div>
+          </section>
+
+          <section>
+            <h2 className="font-display text-3xl">Originales y editor IA</h2>
+            <p className="mt-2 text-sm text-ink-muted">
+              Los originales nunca se tocan. Puedes pasarlos tal cual a la tienda o pedir a la IA una propuesta; ninguna propuesta se publica sin tu aprobación.
+            </p>
+            <div className="mt-6 space-y-8">
+              <OriginalsPanel originals={originals} canManage={me.permissions.includes("catalog.manage")}
+                canAi={me.permissions.includes("ai_images.use")} aiEnabled={integrations.aiImages} />
+              <AiJobsPanel jobs={jobs} canManage={me.permissions.includes("catalog.manage")} productName={p.name} />
+              {me.permissions.includes("catalog.upload") && <OriginalUploader productId={p.id} />}
+            </div>
+          </section>
+
+          <section>
+            <h2 className="font-display text-3xl">Vista 360</h2>
+            <p className="mt-2 text-sm text-ink-muted">
+              {spinCount > 0 ? `${spinCount} fotos cargadas. La ficha muestra el visor para girar la pieza.` : "Aún no hay vista 360 para este producto."}
+            </p>
+            <div className="mt-6 flex flex-wrap items-start gap-6">
+              <SpinUploader productId={p.id} current={spinCount} />
+              {spinCount > 0 && (
+                <form action={clearSpin}>
+                  <input type="hidden" name="productId" value={p.id} />
+                  <button className="h-11 text-sm text-status-error">Quitar vista 360</button>
+                </form>
+              )}
+            </div>
           </section>
 
           <section>

@@ -52,29 +52,13 @@ export interface EmailProvider extends Adapter {
 }
 
 // IA de imágenes -----------------------------------------------------------
-export type ImageOperation =
-  | "remove_background"
-  | "enhance_lighting"
-  | "white_balance"
-  | "sharpen"
-  | "fix_shadows"
-  | "center"
-  | "crop"
-  | "background_white"
-  | "background_beige"
-  | "background_studio"
-  | "ambient_scene"
-  | "resize_formats";
-
+// Implementación real en src/lib/ai-images (hoy: Vercel AI Gateway).
 export interface ImageAIProvider extends Adapter {
-  /** Operaciones que este proveedor soporta realmente. */
-  readonly supports: readonly ImageOperation[];
-  process(input: {
-    sourceUrl: string; // URL firmada de corta duración al original (que nunca se modifica)
-    operations: ImageOperation[];
-    /** Instrucción fija: preservar color, forma, material, textura y proporciones. */
-    preserveIdentity: true;
-  }): Promise<IntegrationResult<{ outputs: { url: string; isGenerated: boolean }[] }>>;
+  readonly model: string;
+  /** Recibe el original (que nunca se modifica) y devuelve una imagen nueva como propuesta. */
+  edit(input: { image: Uint8Array; mimeType: string; prompt: string }): Promise<
+    IntegrationResult<{ image: Uint8Array; mimeType: string }>
+  >;
 }
 
 // Envíos -------------------------------------------------------------------

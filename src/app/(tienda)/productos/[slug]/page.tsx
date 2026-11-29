@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AddToCart } from "@/components/catalog/add-to-cart";
+import { SpinViewer } from "@/components/catalog/spin-viewer";
 import { CraftIcon } from "@/components/icons/craft-icon";
 import { buttonClasses } from "@/components/ui/button";
 import { Niche } from "@/components/ui/niche";
@@ -14,6 +15,7 @@ import { FavoriteButton } from "@/modules/account/forms";
 import { getAccess } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import type { ProductDetail } from "@/modules/catalog/types";
+import { SPIN_MIN_FRAMES } from "@/modules/admin/photos/labels";
 
 export async function generateMetadata({ params }: PageProps<"/productos/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -65,7 +67,12 @@ async function ProductContent({ params }: PageProps<"/productos/[slug]">) {
         <div className="space-y-4 lg:col-span-7">
           <Niche className="aspect-[4/5]">
             {main ? (
-              <Image src={main.url} alt={main.alt} fill priority sizes="(min-width: 1024px) 58vw, 100vw" className="object-cover" />
+              <>
+                <Image src={main.url} alt={main.alt} fill priority sizes="(min-width: 1024px) 58vw, 100vw" className="object-cover" />
+                {main.isAiGenerated && (
+                  <span className="absolute bottom-3 left-3 z-10 bg-warm-white/85 px-2 py-0.5 text-[0.65rem] text-ink-muted">Foto real retocada con IA</span>
+                )}
+              </>
             ) : (
               <div className="flex flex-col items-center gap-4 text-center">
                 <CraftIcon name={icon} className="w-1/4 text-taupe" />
@@ -83,6 +90,12 @@ async function ProductContent({ params }: PageProps<"/productos/[slug]">) {
                 </li>
               ))}
             </ul>
+          )}
+          {product.spin.length >= SPIN_MIN_FRAMES && (
+            <section aria-label="Vista 360" className="pt-4">
+              <p className="eyebrow mb-3">Vista 360</p>
+              <SpinViewer frames={product.spin} alt={product.name} />
+            </section>
           )}
           {product.images.some((i) => i.isAiGenerated) && (
             <p className="text-xs text-ink-muted">Algunas imágenes fueron mejoradas digitalmente y aprobadas por la tienda.</p>

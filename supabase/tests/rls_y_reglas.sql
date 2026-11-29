@@ -637,6 +637,81 @@ select tests.throws($$select public.request_return(tests.id('order'),
   'Pasó más de una semana')$$, 'Después de 7 días de entregado ya no se pide devolución');
 select tests.logout();
 
+-- 16. Fase 8: editor de fotos con IA ----------------------------------------------------------------
+insert into tests.ids (key, id) values ('foto_orig', gen_random_uuid()), ('foto_cat', gen_random_uuid());
+insert into public.product_images (id, product_id, kind, storage_bucket, storage_path)
+values (tests.id('foto_orig'), tests.id('product'), 'original', 'originals', 'products/' || tests.id('product') || '/orig.jpg');
+insert into public.product_images (id, product_id, kind, storage_bucket, storage_path, approved_at)
+values (tests.id('foto_cat'), tests.id('product'), 'catalog', 'catalog', 'products/' || tests.id('product') || '/real.jpg', now());
+select tests.throws($$insert into public.product_images (product_id, kind, storage_bucket, storage_path, approved_at)
+  values (tests.id('product'), 'original', 'originals', 'x/otra.jpg', now())$$, 'Una foto original no puede quedar aprobada para la tienda');
+select tests.login('staff');
+select tests.throws($$select public.create_ai_image_job(tests.id('foto_orig'), 'white_background', null, 'vercel-ai-gateway', 'google/gemini-2.5-flash-image')$$,
+  'Sin ai_images.use no se usa el editor IA');
+select tests.ok((select count(*) = 1 from public.product_images where id = tests.id('foto_orig')), 'El personal con catalog.view ve los originales');
+select tests.logout();
+select tests.login('owner');
+select tests.throws($$select public.create_ai_image_job(tests.id('foto_cat'), 'white_background', null, 'vercel-ai-gateway', 'm')$$,
+  'La IA solo parte de una foto original');
+select tests.throws($$select public.create_ai_image_job(tests.id('foto_orig'), 'custom', 'x', 'vercel-ai-gateway', 'm')$$,
+  'Una edición libre exige describir el cambio');
+select tests.throws($$select public.create_ai_image_job(tests.id('foto_orig'), 'borrar_todo', null, 'vercel-ai-gateway', 'm')$$,
+  'No se aceptan operaciones inventadas');
+insert into tests.ids (key, id) select 'aijob', public.create_ai_image_job(tests.id('foto_orig'), 'white_background', null, 'vercel-ai-gateway', 'google/gemini-2.5-flash-image');
+select tests.ok((select status = 'processing' and product_id = tests.id('product') from public.ai_image_jobs where id = tests.id('aijob')), 'El trabajo IA queda en proceso');
+select tests.throws($$select public.create_ai_image_job(tests.id('foto_orig'), 'enhance', null, 'vercel-ai-gateway', 'm')$$,
+  'No se edita dos veces a la vez la misma foto');
+select tests.throws($$select public.finish_ai_image_job(tests.id('aijob'), 'products/otro/ai/x.png')$$, 'La propuesta debe quedar en la carpeta del trabajo');
+select tests.throws($$select public.finish_ai_image_job(tests.id('aijob'), 'products/' || tests.id('product') || '/ai/' || tests.id('aijob') || '.png')$$,
+  'La propuesta debe existir en el almacenamiento');
+select tests.logout();
+insert into storage.objects (bucket_id, name) values
+  ('processed', 'products/' || tests.id('product') || '/ai/' || tests.id('aijob') || '.png'),
+  ('catalog', 'products/' || tests.id('product') || '/ia-aprobada.png');
+select tests.login('staff_inv');
+select tests.throws($$select public.finish_ai_image_job(tests.id('aijob'), 'products/' || tests.id('product') || '/ai/' || tests.id('aijob') || '.png')$$,
+  'Solo quien lanzó el trabajo lo cierra');
+select tests.logout();
+select tests.login('owner');
+select public.finish_ai_image_job(tests.id('aijob'), 'products/' || tests.id('product') || '/ai/' || tests.id('aijob') || '.png');
+select tests.ok((select status = 'ready' from public.ai_image_jobs where id = tests.id('aijob')), 'La propuesta queda lista para revisar');
+select tests.ok((select count(*) = 0 from public.product_images where product_id = tests.id('product') and is_ai_generated),
+  'Una propuesta IA no llega sola al catálogo');
+select tests.logout();
+select tests.anon();
+select tests.ok((select count(*) = 0 from public.ai_image_jobs), 'El público no ve los trabajos IA');
+select tests.ok((select count(*) = 0 from public.product_images where id = tests.id('foto_orig')), 'El público no ve las fotos originales');
+select tests.logout();
+select tests.login('cli_a');
+select tests.ok((select count(*) = 0 from public.ai_image_jobs), 'Un cliente no ve los trabajos IA');
+select tests.logout();
+select tests.login('staff');
+select tests.throws($$select public.review_ai_image_job(tests.id('aijob'), true, 'products/' || tests.id('product') || '/ia-aprobada.png')$$,
+  'Sin catalog.manage no se aprueban fotos IA');
+select tests.logout();
+select tests.login('owner');
+select tests.throws($$select public.review_ai_image_job(tests.id('aijob'), true, 'products/' || tests.id('product') || '/no-existe.png')$$,
+  'Aprobar exige la copia en el catálogo');
+insert into tests.ids (key, id) select 'foto_ia', public.review_ai_image_job(tests.id('aijob'), true, 'products/' || tests.id('product') || '/ia-aprobada.png', 'Jarrón fondo blanco');
+select tests.ok((select is_ai_generated and approved_at is not null and kind = 'catalog' and source_image_id = tests.id('foto_orig')
+  from public.product_images where id = tests.id('foto_ia')), 'La foto aprobada entra al catálogo marcada como IA y ligada a su original');
+select tests.ok((select status = 'approved' and catalog_image_id = tests.id('foto_ia') and reviewed_by = tests.id('owner')
+  from public.ai_image_jobs where id = tests.id('aijob')), 'El trabajo guarda quién aprobó');
+select tests.throws($$select public.review_ai_image_job(tests.id('aijob'), false)$$, 'Una propuesta no se revisa dos veces');
+select tests.throws($$update public.product_images set is_ai_generated = false where id = tests.id('foto_ia')$$, 'No se puede quitar la marca de IA');
+select tests.throws($$update public.product_images set approved_at = now() where id = tests.id('foto_orig')$$, 'Un original no se aprueba para la tienda');
+select tests.throws($$update public.product_images set storage_path = 'products/otra.png' where id = tests.id('foto_cat')$$, 'El archivo de una foto no se cambia');
+select tests.ok((select storage_path like '%orig.jpg' from public.product_images where id = tests.id('foto_orig')), 'El original sigue intacto');
+insert into tests.ids (key, id) select 'aijob2', public.create_ai_image_job(tests.id('foto_orig'), 'custom', 'Fondo de madera clara', 'vercel-ai-gateway', 'm');
+select public.finish_ai_image_job(tests.id('aijob2'), null, 'El proveedor no respondió');
+select tests.ok((select status = 'failed' and error is not null from public.ai_image_jobs where id = tests.id('aijob2')), 'Un error del proveedor queda registrado');
+select tests.throws($$select public.review_ai_image_job(tests.id('aijob2'), true, 'products/' || tests.id('product') || '/ia-aprobada.png')$$,
+  'Un trabajo fallido no se aprueba');
+select tests.logout();
+select tests.anon();
+select tests.ok((select count(*) = 1 from public.product_images where id = tests.id('foto_ia')), 'El público ve la foto IA aprobada');
+select tests.logout();
+
 -- Resultado: lanza un error con el resumen para deshacer todo lo anterior.
 do $$
 declare v_total int; v_fail int; v_report text;

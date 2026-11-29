@@ -221,6 +221,10 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
         const url = catalogImageUrl(i.storage_path);
         return url && i.kind === "catalog" ? [{ url, alt: i.alt ?? p.name, isAiGenerated: i.is_ai_generated }] : [];
       }),
+    spin: (p.images ?? [])
+      .filter((i) => i.approved_at && i.kind === "angle_360")
+      .sort((a, b) => a.position - b.position)
+      .flatMap((i) => catalogImageUrl(i.storage_path) ?? []),
     attributes: ((p.attributes ?? []) as unknown as Attr[])
       .filter((a) => a.definition)
       .map((a) => ({
