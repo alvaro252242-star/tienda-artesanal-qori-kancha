@@ -12,6 +12,21 @@ Migración `20261129040000_inventario_avanzado.sql`, aplicada vía MCP el 2026-1
 
 Funciones: `inventory_stock`, `find_variant_by_code`, `start_inventory_count`, `record_count_lines`, `apply_inventory_count` y `cancel_inventory_count`. Pruebas: sección 12 de `supabase/tests/rls_y_reglas.sql` (en local pasan 150 de 150).
 
-## Parte 2 · Producción (siguiente)
+## Parte 2 · Producción artesanal (hecha)
+
+Migraciones `20261129050000_produccion.sql`, `050100_nombres_del_equipo`, `050200_costo_de_produccion` y `050300_avances_para_el_cliente`, todas aplicadas vía MCP el 2026-11-29.
+
+- **Órdenes de producción** (`/admin/produccion`, permiso `production.view`). Sirven para dos cosas:
+  - Reponer un producto del catálogo, que se elige por SKU o escaneando. Se indica a qué ubicación entra al terminar.
+  - Fabricar un pedido personalizado ya aprobado, con el anticipo verificado.
+
+  Cada orden tiene cantidad, fecha objetivo, artesano a cargo y notas.
+- **Estados**: planificada → en taller → control de calidad, con la opción de devolverla al taller. Cualquier orden se puede cancelar. Avanzar requiere `production.manage`.
+- **Aprobación** (`production.approve`): se indica cuántas piezas pasaron el control. Si la orden repone un producto, esas piezas entran al stock como movimiento "Producción". Si es un pedido personalizado, la orden queda terminada.
+- **Avances con fotos**: se guardan en el bucket privado `production` y se pueden tomar con la cámara del celular. En los pedidos personalizados el taller puede marcar "Mostrar al cliente". El cliente los ve en su pedido, en la sección "Así va tu pieza", y recibe un aviso. Las órdenes y las notas internas nunca le llegan.
+- **El pedido personalizado avanza solo**: cuando la orden pasa al taller, la solicitud pasa a "en producción". Con el control de calidad pasa a "control de calidad", y al aprobar pasa a "terminado". El cliente recibe un aviso en cada cambio.
+- **Costo de producción**: es un dato de finanzas. Se guarda en la tabla aparte `production_costs` y solo lo ve quien tiene `finance.view`. Para registrarlo hace falta `finance.manage`. La pantalla muestra también el costo por pieza.
+
+Pruebas: sección 13. En local pasan 167 de 167.
 
 ## Parte 3 · Punto de venta con caja (siguiente)

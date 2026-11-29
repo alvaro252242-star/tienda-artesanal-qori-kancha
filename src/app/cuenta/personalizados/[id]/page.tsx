@@ -57,6 +57,15 @@ async function Detail({ params }: { params: PageProps<"/cuenta/personalizados/[i
     : { data: [] as { path: string | null; signedUrl: string }[] };
   const url = (path: string) => signed?.find((s) => s.path === path)?.signedUrl ?? undefined;
 
+  // Avances que el taller decidió mostrarte (fotos del proceso).
+  const { data: progressData } = await supabase.rpc("custom_request_progress", { p_request: r.id });
+  const progress = (progressData ?? []) as { id: string; body: string | null; image_path: string | null; created_at: string }[];
+  const progressPaths = progress.flatMap((u) => (u.image_path ? [u.image_path] : []));
+  const { data: progressSigned } = progressPaths.length
+    ? await supabase.storage.from("production").createSignedUrls(progressPaths, 3600)
+    : { data: [] as { path: string | null; signedUrl: string }[] };
+  const progressUrl = (path: string) => progressSigned?.find((s) => s.path === path)?.signedUrl ?? undefined;
+
   const { data: order } = r.order_id
     ? await supabase.from("orders").select("id, number, status, total_cents, deposit_required_cents, currency, payments(amount_cents, status)")
         .eq("id", r.order_id).maybeSingle()
@@ -170,6 +179,25 @@ async function Detail({ params }: { params: PageProps<"/cuenta/personalizados/[i
                   </li>
                 ))}
               </ul>
+            </section>
+          )}
+
+          {progress.length > 0 && (
+            <section>
+              <h2 className="eyebrow">Así va tu pieza</h2>
+              <ol className="mt-4 space-y-6 border-l border-beige pl-6">
+                {progress.map((u) => (
+                  <li key={u.id} className="reveal relative">
+                    <span className="absolute top-1.5 -left-[1.7rem] h-2.5 w-2.5 rounded-full bg-wood" aria-hidden />
+                    <p className="text-xs text-ink-muted">{formatDate(u.created_at)}</p>
+                    {u.body && <p className="mt-1">{u.body}</p>}
+                    {u.image_path && progressUrl(u.image_path) && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={progressUrl(u.image_path)} alt={u.body ?? "Foto del avance de tu pieza"} className="mt-3 max-h-96 rounded-xs border border-beige object-cover" />
+                    )}
+                  </li>
+                ))}
+              </ol>
             </section>
           )}
 

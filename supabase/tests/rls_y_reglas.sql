@@ -521,6 +521,60 @@ select tests.ok((select count(*) = 1 from public.inventory_movements where refer
 select tests.throws($$select public.record_count_lines(tests.id('count'), '[]'::jsonb)$$, 'Un conteo aplicado ya no se modifica');
 select tests.logout();
 
+-- 13. Fase 7: producción artesanal ----------------------------------------------------------------
+select tests.login('staff');
+select tests.throws($$select public.create_production_order('Jarrones', 2, tests.id('variant'), (select id from public.inventory_locations where code = 'TIENDA'))$$,
+  'Sin production.manage no se crean órdenes de producción');
+select tests.logout();
+select tests.login('owner');
+select public.staff_set_permissions(tests.id('emp_inv'), array['inventory.adjust', 'catalog.manage', 'custom.view', 'users.manage', 'production.view', 'production.manage']);
+select tests.logout();
+select tests.login('staff_inv');
+insert into tests.ids (key, id) select 'prod', public.create_production_order('Jarrones de reposición', 2, tests.id('variant'),
+  (select id from public.inventory_locations where code = 'TIENDA'));
+insert into tests.ids (key, note) select 'stock_before', on_hand::text from public.inventory i join public.inventory_locations l on l.id = i.location_id
+  where l.code = 'TIENDA' and i.variant_id = tests.id('variant');
+select public.update_production_status(tests.id('prod'), 'in_progress', 'Torneado listo');
+select tests.throws($$select public.update_production_status(tests.id('prod'), 'planned')$$, 'La producción no retrocede a planificada');
+select public.update_production_status(tests.id('prod'), 'quality_check');
+select tests.throws($$select public.add_production_update(tests.id('prod'), 'Foto', 'otra/carpeta/x.jpg')$$, 'Las fotos solo se guardan en la carpeta de su orden');
+select tests.throws($$select public.add_production_update(tests.id('prod'), 'Hola', null, true)$$, 'Los avances de reposición no se comparten con clientes');
+select tests.throws($$select public.approve_production(tests.id('prod'))$$, 'Sin production.approve no se ingresa la producción al stock');
+select tests.logout();
+select tests.login('owner');
+select public.approve_production(tests.id('prod'));
+select tests.ok((select status = 'done' and received_qty = 2 from public.production_orders where id = tests.id('prod')), 'Aprobar cierra la orden con lo recibido');
+select tests.ok((select on_hand = (select note::int from tests.ids where key = 'stock_before') + 2 from public.inventory i
+  join public.inventory_locations l on l.id = i.location_id where l.code = 'TIENDA' and i.variant_id = tests.id('variant')),
+  'Lo producido entra al stock de la ubicación elegida');
+select tests.ok((select count(*) = 1 from public.inventory_movements where reference_id = tests.id('prod') and type = 'production_in'),
+  'El ingreso de producción queda en el historial');
+select public.set_production_cost(tests.id('prod'), 8500);
+select tests.logout();
+select tests.login('staff_inv');
+select tests.ok((select count(*) = 0 from public.production_costs), 'Quien ve producción no ve sus costos sin permiso de finanzas');
+select tests.throws($$select public.set_production_cost(tests.id('prod'), 1)$$, 'Sin finance.manage no se registran costos de producción');
+select tests.logout();
+select tests.login('owner');
+select tests.ok((select cost_cents = 8500 from public.production_costs where production_id = tests.id('prod')), 'El dueño registra el costo de producción');
+insert into tests.ids (key, id) select 'prod_c', public.create_production_order('Pieza personalizada', 1, null, null, tests.id('req'));
+select public.update_production_status(tests.id('prod_c'), 'in_progress');
+select public.add_production_update(tests.id('prod_c'), 'Ya tiene forma: ahora va al horno', null, true);
+select public.add_production_update(tests.id('prod_c'), 'Nota interna: revisar esmalte', null, false);
+select public.update_production_status(tests.id('prod_c'), 'quality_check');
+select tests.ok((select status = 'quality_check' from public.custom_requests where id = tests.id('req')),
+  'El pedido personalizado avanza junto con su orden de producción');
+select tests.logout();
+select tests.login('cli_a');
+select tests.ok((select count(*) = 1 and min(body) like 'Ya tiene forma%' from public.production_updates), 'El cliente ve solo los avances compartidos de su pieza');
+select tests.ok((select count(*) = 0 from public.production_orders), 'El cliente no ve las órdenes internas del taller');
+select tests.ok((select count(*) = 1 from public.custom_request_progress(tests.id('req'))), 'El cliente ve el avance compartido en su pedido');
+select tests.logout();
+select tests.login('cli_b');
+select tests.ok((select count(*) = 0 from public.production_updates), 'Otro trabajador sin permisos de producción no ve avances');
+select tests.throws($$select * from public.custom_request_progress(tests.id('req'))$$, 'Nadie más ve los avances de un pedido ajeno');
+select tests.logout();
+
 -- Resultado: lanza un error con el resumen para deshacer todo lo anterior.
 do $$
 declare v_total int; v_fail int; v_report text;

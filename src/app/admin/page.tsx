@@ -11,7 +11,7 @@ import { AdminShell, AdminTitle } from "@/modules/admin/shell";
 export const metadata: Metadata = { title: "Panel del dueño", robots: { index: false } };
 
 const later: [string, string][] = [
-  ["Producción artesanal", "Fase 7"], ["POS", "Fase 7"],
+  ["POS", "Fase 7"],
   ["Editor de fotos IA", "Fase 8"], ["Pasarela de pagos y envíos", "Fase 9"], ["CMS y automatizaciones", "Fase 10"],
 ];
 
