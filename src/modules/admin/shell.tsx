@@ -4,6 +4,7 @@ import type { Access } from "@/lib/auth/session";
 /** Menú del panel. Cada entrada se muestra solo a quien tiene el permiso que la página exige. */
 export const ADMIN_NAV: { href: string; label: string; perm: string | null; ownerOnly?: boolean; hint?: string }[] = [
   { href: "/admin", label: "Resumen", perm: null, ownerOnly: true },
+  { href: "/admin/caja", label: "Caja", perm: "pos.sell", hint: "Vender en la tienda física con el mismo stock de la web" },
   { href: "/admin/productos", label: "Productos", perm: "catalog.view", hint: "Catálogo, fotos, precios y existencias" },
   { href: "/admin/inventario", label: "Inventario", perm: "inventory.view", hint: "Existencias por ubicación, transferencias y conteos" },
   { href: "/admin/produccion", label: "Producción", perm: "production.view", hint: "Órdenes del taller con fotos de avance" },

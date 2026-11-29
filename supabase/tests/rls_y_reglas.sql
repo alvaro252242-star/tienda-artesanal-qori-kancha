@@ -575,6 +575,60 @@ select tests.ok((select count(*) = 0 from public.production_updates), 'Otro trab
 select tests.throws($$select * from public.custom_request_progress(tests.id('req'))$$, 'Nadie más ve los avances de un pedido ajeno');
 select tests.logout();
 
+-- 14. Fase 7: punto de venta con caja ----------------------------------------------------------------
+update public.payment_methods_config set enabled = true where key = 'card';
+insert into tests.ids (key, id) select 'tienda', id from public.inventory_locations where code = 'TIENDA';
+insert into tests.ids (key, note) select 'pos_stock', on_hand::text from public.inventory where variant_id = tests.id('variant') and location_id = tests.id('tienda');
+select tests.login('cli_b');
+select tests.throws($$select public.open_cash_session(tests.id('tienda'), 5000)$$, 'Vender no basta para abrir caja (requiere pos.cash)');
+select tests.logout();
+select tests.login('owner');
+insert into tests.ids (key, id) select 'caja', public.open_cash_session(tests.id('tienda'), 5000);
+select tests.throws($$select public.open_cash_session(tests.id('tienda'), 0)$$, 'Solo una caja abierta por ubicación');
+select tests.logout();
+select tests.login('staff');
+select tests.throws($$select public.pos_sale(tests.id('caja'), jsonb_build_array(jsonb_build_object('variant_id', tests.id('variant'), 'quantity', 1)),
+  '[{"method":"cash","amount_cents":12000}]')$$, 'Sin pos.sell no se vende en caja');
+select tests.logout();
+select tests.login('cli_b');
+select tests.ok((select count(*) >= 1 from public.pos_catalog(tests.id('caja'), 'TEST-JARRON')), 'La caja muestra los productos con su stock');
+insert into tests.ids (key, id, note) select 'venta', (r ->> 'order_id')::uuid, r ->> 'change_cents'
+  from public.pos_sale(tests.id('caja'), jsonb_build_array(jsonb_build_object('variant_id', tests.id('variant'), 'quantity', 1)),
+    '[{"method":"cash","amount_cents":15000}]') r;
+select tests.ok((select note = '3000' from tests.ids where key = 'venta'), 'La caja calcula el vuelto');
+select tests.ok((select status = 'delivered' and total_cents = 12000 and channel = 'pos' from public.orders where id = tests.id('venta')),
+  'La venta en caja queda entregada con el precio de la base');
+select tests.throws($$select public.pos_sale(tests.id('caja'), jsonb_build_array(jsonb_build_object('variant_id', tests.id('variant'), 'quantity', 1)),
+  '[{"method":"cash","amount_cents":12000}]', 1000)$$, 'Sin pos.discount no se aplican descuentos');
+select tests.throws($$select public.pos_sale(tests.id('caja'), jsonb_build_array(jsonb_build_object('variant_id', tests.id('variant'), 'quantity', 1)),
+  '[{"method":"card","amount_cents":13000}]')$$, 'Con tarjeta el monto debe ser exacto');
+select tests.throws($$select public.pos_sale(tests.id('caja'), jsonb_build_array(jsonb_build_object('variant_id', tests.id('variant'), 'quantity', 1)),
+  '[{"method":"cash","amount_cents":100}]')$$, 'No se cierra una venta sin cobrar todo');
+select tests.throws($$select public.pos_sale(tests.id('caja'), jsonb_build_array(jsonb_build_object('variant_id', tests.id('variant'), 'quantity', 100000)),
+  '[{"method":"cash","amount_cents":2000000000}]')$$, 'La caja no vende más de lo que hay en stock');
+select tests.throws($$select public.pos_sale(tests.id('caja'), jsonb_build_array(jsonb_build_object('variant_id', tests.id('variant'), 'quantity', 1)),
+  '[{"method":"mercadopago","amount_cents":12000}]')$$, 'Un medio de pago apagado no se acepta en caja');
+select tests.throws($$select public.pos_sale(tests.id('caja'), jsonb_build_array(jsonb_build_object('variant_id', tests.id('variant'), 'quantity', 1)),
+  '[{"method":"cash","amount_cents":12000}]', 0, null, null, true)$$, 'Solo el dueño registra ventas de prueba');
+select tests.throws($$select public.pos_void_sale(tests.id('venta'), 'Error de cobro')$$, 'Sin pos.refund no se anulan ventas');
+select tests.logout();
+select tests.ok((select on_hand = (select note::int from tests.ids where key = 'pos_stock') - 1 from public.inventory
+  where variant_id = tests.id('variant') and location_id = tests.id('tienda')), 'La venta en caja descuenta el mismo stock de la web',
+  (select string_agg(on_hand || '/' || reserved, ',') from public.inventory where variant_id = tests.id('variant') and location_id = tests.id('tienda')) || ' antes ' || (select note from tests.ids where key = 'pos_stock'));
+select tests.ok(private.cash_expected(tests.id('caja')) = 17000, 'El efectivo esperado suma la apertura y la venta (sin el vuelto)');
+select tests.login('owner');
+select tests.ok((select orders_count >= 1 from public.finance_summary(current_date - 1, current_date + 1) where currency = 'PEN'), 'La venta en caja cuenta en finanzas');
+select public.pos_void_sale(tests.id('venta'), 'Cliente se arrepintió');
+select tests.ok((select status = 'refunded' from public.orders where id = tests.id('venta')), 'La venta anulada queda como reembolsada');
+select tests.throws($$select public.close_cash_session(tests.id('caja'), 4900)$$, 'Cerrar con diferencia exige explicar el motivo');
+select tests.ok(public.close_cash_session(tests.id('caja'), 4900, 'Faltó sencillo') = -100, 'Cerrar la caja informa la diferencia');
+select tests.throws($$select public.pos_sale(tests.id('caja'), jsonb_build_array(jsonb_build_object('variant_id', tests.id('variant'), 'quantity', 1)),
+  '[{"method":"cash","amount_cents":12000}]')$$, 'Con la caja cerrada no se vende');
+select tests.logout();
+select tests.ok((select on_hand = (select note::int from tests.ids where key = 'pos_stock') from public.inventory
+  where variant_id = tests.id('variant') and location_id = tests.id('tienda')), 'Al anular la venta el stock vuelve');
+select tests.ok((select count(*) = 0 from public.cash_movements where session_id = tests.id('caja')) is false, 'Los movimientos de caja quedan registrados');
+
 -- Resultado: lanza un error con el resumen para deshacer todo lo anterior.
 do $$
 declare v_total int; v_fail int; v_report text;

@@ -29,4 +29,21 @@ Migraciones `20261129050000_produccion.sql`, `050100_nombres_del_equipo`, `05020
 
 Pruebas: sección 13. En local pasan 167 de 167.
 
-## Parte 3 · Punto de venta con caja (siguiente)
+## Parte 3 · Punto de venta con caja (hecha)
+
+Migración `20261129060000_punto_de_venta.sql`, aplicada vía MCP el 2026-11-29.
+
+- **Caja** (`/admin/caja`). Para vender hace falta `pos.sell`, y para abrir, cerrar o mover efectivo, `pos.cash`. Las pantallas tienen botones grandes, pensados para tablet. Se busca el producto o se escanea su código (lector o cámara) y se toca para agregarlo. Solo aparecen productos publicados, con el stock que hay en esa ubicación, y no se puede vender más de lo disponible.
+- **Cobro**: los medios son los que estén activos para caja en "Pagos y entregas". El efectivo es el que viene activo de entrada. Al pagar en efectivo la pantalla sugiere montos y calcula el vuelto. Con tarjeta, Yape, Plin o transferencia el monto debe ser exacto y se puede anotar el código de operación. Los descuentos requieren `pos.discount`. Opcionalmente se escribe el correo del cliente para guardar la compra en su historial.
+- **Mismo stock que la web**: la venta descuenta el inventario de la ubicación de la caja con el movimiento "Venta en tienda". Los precios salen siempre de la base de datos.
+- **Finanzas**: la venta queda como pedido de canal POS, entregado, y su pago aprobado. Así cuenta en Finanzas igual que las ventas online. Solo el dueño puede marcar una "venta de prueba", que no cuenta.
+- **Apertura y cierre**: solo una caja abierta por ubicación. Se puede registrar un ingreso o retiro de efectivo con su motivo. Al cerrar se compara el efectivo contado con el esperado (apertura + ventas en efectivo ± ingresos y retiros), y si hay diferencia la nota es obligatoria.
+- **Anular una venta** (`pos.refund`): solo en la caja abierta. Devuelve el stock, registra la salida del dinero y marca la venta como reembolsada. Para ventas de días anteriores se usa Devoluciones.
+- **Comprobante** imprimible (`/admin/caja/ticket/QK-…`). Es un comprobante interno, no una boleta electrónica de SUNAT. La facturación electrónica requiere un proveedor autorizado y queda para una fase posterior.
+
+Pruebas: sección 14. En local pasan 189 de 189.
+
+## Pendiente
+
+- Boleta y factura electrónica SUNAT: requiere contratar un proveedor (OSE/PSE) y sus credenciales.
+- Pagos con tarjeta integrados (pasarela o POS conectado) en la Fase 9. Por ahora "Tarjeta" significa el POS físico del banco, que se registra a mano.

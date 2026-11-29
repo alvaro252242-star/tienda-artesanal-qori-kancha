@@ -8,7 +8,7 @@ export const PERMISSION_MODULES: { key: string; label: string; upcoming?: string
   { key: "customers", label: "Clientes" },
   { key: "shipping", label: "Envíos", upcoming: "Fase 9" },
   { key: "production", label: "Producción" },
-  { key: "pos", label: "Punto de venta", upcoming: "Fase 7" },
+  { key: "pos", label: "Punto de venta" },
   { key: "ai_images", label: "Editor de fotos IA", upcoming: "Fase 8" },
   { key: "cms", label: "Contenido de la web", upcoming: "Fase 10" },
   { key: "finance", label: "Finanzas" },
