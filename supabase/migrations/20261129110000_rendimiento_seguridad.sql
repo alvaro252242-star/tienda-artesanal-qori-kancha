@@ -1,0 +1,88 @@
+-- Fase 11 · Rendimiento y seguridad (avisos del asesor de Supabase).
+
+-- 1. Índices para todas las llaves foráneas sin índice: acelera uniones, filtros y borrados en cascada.
+create index if not exists ai_image_jobs_catalog_image_id_fk_idx on public.ai_image_jobs (catalog_image_id);
+create index if not exists ai_image_jobs_created_by_fk_idx on public.ai_image_jobs (created_by);
+create index if not exists ai_image_jobs_reviewed_by_fk_idx on public.ai_image_jobs (reviewed_by);
+create index if not exists ai_image_jobs_source_image_id_fk_idx on public.ai_image_jobs (source_image_id);
+create index if not exists cart_items_variant_id_fk_idx on public.cart_items (variant_id);
+create index if not exists carts_customer_id_fk_idx on public.carts (customer_id);
+create index if not exists cash_movements_created_by_fk_idx on public.cash_movements (created_by);
+create index if not exists cash_movements_method_fk_idx on public.cash_movements (method);
+create index if not exists cash_movements_order_id_fk_idx on public.cash_movements (order_id);
+create index if not exists cash_sessions_closed_by_fk_idx on public.cash_sessions (closed_by);
+create index if not exists cash_sessions_opened_by_fk_idx on public.cash_sessions (opened_by);
+create index if not exists category_attributes_attribute_id_fk_idx on public.category_attributes (attribute_id);
+create index if not exists cms_versions_created_by_fk_idx on public.cms_versions (created_by);
+create index if not exists cms_versions_published_by_fk_idx on public.cms_versions (published_by);
+create index if not exists collection_products_product_id_fk_idx on public.collection_products (product_id);
+create index if not exists custom_quote_lines_quote_id_fk_idx on public.custom_quote_lines (quote_id);
+create index if not exists custom_quotes_created_by_fk_idx on public.custom_quotes (created_by);
+create index if not exists custom_request_attachments_request_id_fk_idx on public.custom_request_attachments (request_id);
+create index if not exists custom_request_attachments_uploaded_by_fk_idx on public.custom_request_attachments (uploaded_by);
+create index if not exists custom_request_messages_author_id_fk_idx on public.custom_request_messages (author_id);
+create index if not exists custom_requests_assigned_to_fk_idx on public.custom_requests (assigned_to);
+create index if not exists custom_requests_category_id_fk_idx on public.custom_requests (category_id);
+create index if not exists custom_requests_order_id_fk_idx on public.custom_requests (order_id);
+create index if not exists custom_requests_special_product_id_fk_idx on public.custom_requests (special_product_id);
+create index if not exists design_proposal_images_proposal_id_fk_idx on public.design_proposal_images (proposal_id);
+create index if not exists design_proposals_created_by_fk_idx on public.design_proposals (created_by);
+create index if not exists employee_permissions_granted_by_fk_idx on public.employee_permissions (granted_by);
+create index if not exists employee_permissions_permission_id_fk_idx on public.employee_permissions (permission_id);
+create index if not exists employees_default_location_id_fk_idx on public.employees (default_location_id);
+create index if not exists expenses_created_by_fk_idx on public.expenses (created_by);
+create index if not exists favorites_product_id_fk_idx on public.favorites (product_id);
+create index if not exists inventory_count_lines_counted_by_fk_idx on public.inventory_count_lines (counted_by);
+create index if not exists inventory_count_lines_variant_id_fk_idx on public.inventory_count_lines (variant_id);
+create index if not exists inventory_counts_closed_by_fk_idx on public.inventory_counts (closed_by);
+create index if not exists inventory_counts_created_by_fk_idx on public.inventory_counts (created_by);
+create index if not exists inventory_movements_location_id_fk_idx on public.inventory_movements (location_id);
+create index if not exists inventory_reservations_location_id_fk_idx on public.inventory_reservations (location_id);
+create index if not exists inventory_reservations_variant_id_fk_idx on public.inventory_reservations (variant_id);
+create index if not exists order_items_product_id_fk_idx on public.order_items (product_id);
+create index if not exists order_items_variant_id_fk_idx on public.order_items (variant_id);
+create index if not exists order_notes_author_id_fk_idx on public.order_notes (author_id);
+create index if not exists order_notes_order_id_fk_idx on public.order_notes (order_id);
+create index if not exists orders_cash_session_id_fk_idx on public.orders (cash_session_id);
+create index if not exists orders_created_by_fk_idx on public.orders (created_by);
+create index if not exists orders_custom_request_id_fk_idx on public.orders (custom_request_id);
+create index if not exists orders_location_id_fk_idx on public.orders (location_id);
+create index if not exists orders_shipping_option_fk_idx on public.orders (shipping_option);
+create index if not exists payment_events_payment_id_fk_idx on public.payment_events (payment_id);
+create index if not exists payments_created_by_fk_idx on public.payments (created_by);
+create index if not exists payments_method_fk_idx on public.payments (method);
+create index if not exists payments_verified_by_fk_idx on public.payments (verified_by);
+create index if not exists product_images_approved_by_fk_idx on public.product_images (approved_by);
+create index if not exists product_images_created_by_fk_idx on public.product_images (created_by);
+create index if not exists product_images_source_image_id_fk_idx on public.product_images (source_image_id);
+create index if not exists product_images_variant_id_fk_idx on public.product_images (variant_id);
+create index if not exists product_media_product_id_fk_idx on public.product_media (product_id);
+create index if not exists product_variant_costs_updated_by_fk_idx on public.product_variant_costs (updated_by);
+create index if not exists production_costs_updated_by_fk_idx on public.production_costs (updated_by);
+create index if not exists production_orders_assigned_to_fk_idx on public.production_orders (assigned_to);
+create index if not exists production_orders_created_by_fk_idx on public.production_orders (created_by);
+create index if not exists production_orders_location_id_fk_idx on public.production_orders (location_id);
+create index if not exists production_orders_received_by_fk_idx on public.production_orders (received_by);
+create index if not exists production_orders_variant_id_fk_idx on public.production_orders (variant_id);
+create index if not exists production_updates_author_id_fk_idx on public.production_updates (author_id);
+create index if not exists products_artisan_id_fk_idx on public.products (artisan_id);
+create index if not exists products_created_by_fk_idx on public.products (created_by);
+create index if not exists products_published_by_fk_idx on public.products (published_by);
+create index if not exists return_items_order_item_id_fk_idx on public.return_items (order_item_id);
+create index if not exists returns_customer_id_fk_idx on public.returns (customer_id);
+create index if not exists returns_order_id_fk_idx on public.returns (order_id);
+create index if not exists returns_resolved_by_fk_idx on public.returns (resolved_by);
+create index if not exists reviews_customer_id_fk_idx on public.reviews (customer_id);
+create index if not exists reviews_product_id_fk_idx on public.reviews (product_id);
+create index if not exists role_permissions_permission_id_fk_idx on public.role_permissions (permission_id);
+create index if not exists shipments_created_by_fk_idx on public.shipments (created_by);
+create index if not exists store_settings_updated_by_fk_idx on public.store_settings (updated_by);
+create index if not exists user_roles_granted_by_fk_idx on public.user_roles (granted_by);
+create index if not exists user_roles_role_id_fk_idx on public.user_roles (role_id);
+
+-- 2. La función del disparador que activa RLS en tablas nuevas no debe poder llamarse por la API.
+do $$ begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $$;

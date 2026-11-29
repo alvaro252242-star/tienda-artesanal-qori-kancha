@@ -17,6 +17,12 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          // Solo HTTPS durante 2 años, también en subdominios.
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          // La cámara solo la usa el escáner de la caja e inventario, en este mismo sitio.
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=(self)" },
+          // Nadie puede incrustar la tienda ni cambiar a dónde envían los formularios.
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'" },
         ],
       },
     ];

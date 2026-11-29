@@ -14,7 +14,7 @@ Cada fase termina con: pruebas, corrección de errores, verificación de integra
 | **8** ✅ | Editor de fotos IA (proveedores intercambiables, aprobación humana, original intacto) (`14-fase-8-editor-fotos-ia.md`; vista 360 retirada a pedido del dueño) | Flujo foto original → propuesta → aprobación → catálogo | Proveedor de IA |
 | **9** 🔶 | Pagos (Mercado Pago u otra pasarela, webhooks firmados), envíos, monedas PEN/USD (EUR preparado), aduanas (`15-fase-9-envios-monedas.md`: envíos, aduana y monedas listos; pasarela pendiente de cuenta) | Pago de prueba verificado por webhook; nunca por captura | Cuenta de pasarela |
 | **10** 🔶 | CMS por bloques con borradores, versiones, aprobación y programación; notificaciones; correos vía Resend; automatizaciones con reintentos; reportes | Cambio de banner sin romper el diseño; correo real enviado (`16-fase-10-contenido-avisos-reportes.md`: contenido, avisos y reportes listos; correos pendientes de Resend) | Resend, dominio |
-| **11** | Pruebas integrales (Playwright), auditoría de seguridad, rendimiento, backups, despliegue a producción en Vercel con dominio | Checklist de lanzamiento | Todo lo anterior |
+| **11** 🔶 | Pruebas integrales (Playwright), auditoría de seguridad, rendimiento, backups, despliegue a producción en Vercel con dominio | Checklist de lanzamiento (`17-fase-11-lanzamiento.md`: seguridad, índices y pruebas listos; dominio pendiente de compra) | Todo lo anterior |
 
 ## Riesgos y cómo se manejan
 
