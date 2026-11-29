@@ -11,7 +11,7 @@ import { AdminShell, AdminTitle } from "@/modules/admin/shell";
 export const metadata: Metadata = { title: "Panel del dueño", robots: { index: false } };
 
 const later: [string, string][] = [
-  ["Editor de fotos IA", "Fase 8"], ["Pasarela de pagos y envíos", "Fase 9"], ["CMS y automatizaciones", "Fase 10"],
+  ["Pasarela de pagos y envíos", "Fase 9"], ["CMS y automatizaciones", "Fase 10"],
 ];
 
 function hoursAgo(h: number) {
@@ -68,6 +68,10 @@ async function Dashboard() {
           Nuevo producto
         </Link>
       </div>
+      <p className="mt-4 max-w-2xl text-sm text-ink-muted">
+        <strong className="font-medium text-ink">Editor de fotos IA y vista 360:</strong> están dentro de cada producto, en{" "}
+        <Link href="/admin/productos" className="text-brown underline underline-offset-4">Productos</Link>. Crea o abre un producto y baja a “Originales y editor IA”.
+      </p>
       <h2 className="eyebrow mt-16">Próximos módulos</h2>
       <ul className="mt-4 max-w-3xl">
         {later.map(([t, f]) => <PendingModule key={t} title={t} phase={f} />)}
