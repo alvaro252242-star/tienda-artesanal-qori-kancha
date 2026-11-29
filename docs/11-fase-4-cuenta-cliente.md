@@ -38,3 +38,7 @@ Fecha: 29 de noviembre de 2026.
 
 - ~~Aplicar en Supabase~~ Hecho el 29/11/2026: 120 de 120 pruebas en producción.
 - Plazo máximo para pedir devoluciones: no se inventó; se define con el dueño.
+
+## Plazo de devoluciones (2026-11-29)
+
+Alvaro fijó el plazo en **7 días desde la entrega**. La regla está en la base (migración `20261129070000_plazo_devoluciones.sql`, función `private.return_window_days()`): `request_return` rechaza las solicitudes que llegan después del plazo. La entrega se toma del historial de estados del pedido. La página `/cuenta/devoluciones` muestra la fecha límite de cada pedido y oculta el formulario cuando el plazo ya venció. Para cambiar el plazo basta con redefinir esa función y la constante `RETURN_WINDOW_DAYS` de la página.

@@ -629,6 +629,14 @@ select tests.ok((select on_hand = (select note::int from tests.ids where key = '
   where variant_id = tests.id('variant') and location_id = tests.id('tienda')), 'Al anular la venta el stock vuelve');
 select tests.ok((select count(*) = 0 from public.cash_movements where session_id = tests.id('caja')) is false, 'Los movimientos de caja quedan registrados');
 
+-- 15. Plazo de devoluciones (7 días desde la entrega) ------------------------------------------------
+update public.order_status_history set created_at = now() - interval '8 days' where order_id = tests.id('order') and to_status = 'delivered';
+select tests.login('cli_a');
+select tests.throws($$select public.request_return(tests.id('order'),
+  jsonb_build_array(jsonb_build_object('order_item_id', (select id from public.order_items where order_id = tests.id('order') limit 1), 'quantity', 1)),
+  'Pasó más de una semana')$$, 'Después de 7 días de entregado ya no se pide devolución');
+select tests.logout();
+
 -- Resultado: lanza un error con el resumen para deshacer todo lo anterior.
 do $$
 declare v_total int; v_fail int; v_report text;

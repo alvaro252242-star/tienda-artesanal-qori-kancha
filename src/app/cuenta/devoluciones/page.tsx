@@ -9,6 +9,16 @@ import { AccountShell } from "@/modules/account/shell";
 
 export const metadata: Metadata = { title: "Devoluciones", robots: { index: false } };
 
+/** Plazo para pedir una devolución, en días desde la entrega (lo mismo que exige la base). */
+const RETURN_WINDOW_DAYS = 7;
+
+function returnDeadline(history: { to_status: string; created_at: string }[]) {
+  const delivered = history.filter((h) => h.to_status === "delivered").map((h) => h.created_at).sort().at(-1);
+  if (!delivered) return null;
+  const deadline = new Date(new Date(delivered).getTime() + RETURN_WINDOW_DAYS * 86400000);
+  return { deadline: deadline.toISOString(), open: deadline.getTime() > Date.now() };
+}
+
 
 async function Returns() {
   const me = await requireUser("/cuenta/devoluciones");
@@ -16,7 +26,7 @@ async function Returns() {
   const { data: c } = await supabase.from("customers").select("id").eq("profile_id", me.userId).maybeSingle();
   const [{ data: orders }, { data: returns }] = c
     ? await Promise.all([
-        supabase.from("orders").select("id, number, items:order_items(id, product_name, quantity)")
+        supabase.from("orders").select("id, number, items:order_items(id, product_name, quantity), history:order_status_history(to_status, created_at)")
           .eq("customer_id", c.id).eq("status", "delivered").order("updated_at", { ascending: false }).limit(20),
         supabase.from("returns").select("id, order_id, status, reason, resolution_note, created_at, updated_at, items:return_items(order_item_id, quantity)")
           .eq("customer_id", c.id).order("created_at", { ascending: false }),
@@ -34,7 +44,7 @@ async function Returns() {
   return (
     <AccountShell me={me}>
       <h1 className="font-display text-4xl font-medium">Devoluciones</h1>
-      <p className="mt-2 max-w-2xl text-ink-muted">Si una pieza de un pedido entregado llegó dañada o no es lo que esperabas, pide la devolución aquí. Revisamos cada caso y te respondemos por este medio.</p>
+      <p className="mt-2 max-w-2xl text-ink-muted">Si una pieza de un pedido entregado llegó dañada o no es lo que esperabas, pide la devolución aquí. Tienes {RETURN_WINDOW_DAYS} días desde la entrega para pedirla. Revisamos cada caso y te respondemos por este medio.</p>
       <div className="mt-10 grid gap-14 lg:grid-cols-2">
         <section>
           <h2 className="eyebrow">Pedir una devolución</h2>
@@ -43,10 +53,13 @@ async function Returns() {
             {(orders ?? []).map((o) => {
               const items = ((o.items ?? []) as { id: string; product_name: string; quantity: number }[])
                 .map((i) => ({ id: i.id, name: i.product_name, max: i.quantity - (used.get(i.id) ?? 0) })).filter((i) => i.max > 0);
+              const term = returnDeadline((o.history ?? []) as { to_status: string; created_at: string }[]);
               return (
                 <li key={o.id} className="border border-beige p-5">
                   <p className="font-medium">Pedido {o.number}</p>
-                  {openOrders.has(o.id) ? <p className="mt-2 text-sm text-ink-muted">Ya tienes una solicitud en revisión para este pedido.</p>
+                  {term && <p className="text-xs text-ink-muted">{term.open ? `Puedes pedirla hasta el ${formatDate(term.deadline)}` : `El plazo venció el ${formatDate(term.deadline)}`}</p>}
+                  {term && !term.open ? null
+                    : openOrders.has(o.id) ? <p className="mt-2 text-sm text-ink-muted">Ya tienes una solicitud en revisión para este pedido.</p>
                     : items.length === 0 ? <p className="mt-2 text-sm text-ink-muted">Todas sus piezas ya tienen devolución.</p>
                     : <ReturnForm orderId={o.id} items={items} />}
                 </li>
