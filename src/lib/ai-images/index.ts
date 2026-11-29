@@ -64,7 +64,8 @@ const vercelGateway: ImageAIProvider = {
     }
     if (!res.ok) {
       const body = await res.text().catch(() => "");
-      const hint = res.status === 401 || res.status === 403 ? "credencial rechazada"
+      const hint = body.includes("customer_verification_required") ? "falta registrar una tarjeta en Vercel → AI Gateway"
+        : res.status === 401 || res.status === 403 ? "credencial rechazada"
         : res.status === 402 ? "la cuenta del AI Gateway no tiene saldo"
         : res.status === 429 ? "demasiadas solicitudes, espera un momento" : `error ${res.status}`;
       console.error("[ai-images] gateway", res.status, body.slice(0, 500));
