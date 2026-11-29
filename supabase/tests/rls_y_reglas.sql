@@ -490,6 +490,37 @@ select tests.login('cli_b');
 select tests.ok('pos.sell' = any (public.my_permissions()), 'Al reactivarlo recupera sus permisos guardados');
 select tests.logout();
 
+-- 12. Fase 7: inventario avanzado ----------------------------------------------------------------
+select tests.login('staff');
+select tests.ok((select count(*) >= 1 from public.inventory_stock(null, 'TEST-JARRON-1')), 'Con inventory.view se ven las existencias por ubicación');
+select tests.ok((select sku = 'TEST-JARRON-1' from public.find_variant_by_code('test-jarron-1')), 'El lector encuentra el producto por su código');
+select tests.throws($$select public.start_inventory_count((select id from public.inventory_locations where code = 'TIENDA'))$$,
+  'Sin inventory.count no se inicia un conteo');
+select tests.logout();
+select tests.anon();
+select tests.throws($$select * from public.inventory_stock()$$, 'Anónimo no ve existencias internas');
+select tests.logout();
+select tests.login('owner');
+insert into public.inventory_locations (code, name, kind, sells_online, sells_pos) values ('TALLER-T', 'Taller de prueba', 'workshop', false, false);
+select public.register_inventory_movement(tests.id('variant'), (select id from public.inventory_locations where code = 'TIENDA'), 4, 'purchase', 'Compra de prueba');
+select public.transfer_inventory(tests.id('variant'), (select id from public.inventory_locations where code = 'TIENDA'),
+  (select id from public.inventory_locations where code = 'TALLER-T'), 3, 'Al taller');
+select tests.ok((select on_hand = 3 from public.inventory_stock((select id from public.inventory_locations where code = 'TALLER-T'), 'TEST-JARRON-1')),
+  'La transferencia mueve el stock entre ubicaciones');
+insert into tests.ids (key, id) select 'count', public.start_inventory_count((select id from public.inventory_locations where code = 'TALLER-T'), 'Prueba');
+select tests.throws($$select public.start_inventory_count((select id from public.inventory_locations where code = 'TALLER-T'))$$,
+  'Solo un conteo abierto por ubicación');
+select public.record_count_lines(tests.id('count'), jsonb_build_array(jsonb_build_object('variant_id', tests.id('variant'), 'counted', 1)));
+select tests.ok((select expected = 3 and counted = 1 from public.inventory_count_lines where count_id = tests.id('count')),
+  'El conteo guarda lo esperado y lo contado');
+select tests.ok(public.apply_inventory_count(tests.id('count')) = 1, 'Aplicar el conteo corrige un producto');
+select tests.ok((select on_hand = 1 from public.inventory i join public.inventory_locations l on l.id = i.location_id
+  where l.code = 'TALLER-T' and i.variant_id = tests.id('variant')), 'El stock queda igual a lo contado');
+select tests.ok((select count(*) = 1 from public.inventory_movements where reference_id = tests.id('count') and type = 'count_correction' and quantity = -2),
+  'La corrección queda en el historial con la diferencia');
+select tests.throws($$select public.record_count_lines(tests.id('count'), '[]'::jsonb)$$, 'Un conteo aplicado ya no se modifica');
+select tests.logout();
+
 -- Resultado: lanza un error con el resumen para deshacer todo lo anterior.
 do $$
 declare v_total int; v_fail int; v_report text;

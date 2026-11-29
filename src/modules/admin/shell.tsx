@@ -5,6 +5,7 @@ import type { Access } from "@/lib/auth/session";
 export const ADMIN_NAV: { href: string; label: string; perm: string | null; ownerOnly?: boolean; hint?: string }[] = [
   { href: "/admin", label: "Resumen", perm: null, ownerOnly: true },
   { href: "/admin/productos", label: "Productos", perm: "catalog.view", hint: "Catálogo, fotos, precios y existencias" },
+  { href: "/admin/inventario", label: "Inventario", perm: "inventory.view", hint: "Existencias por ubicación, transferencias y conteos" },
   { href: "/admin/pedidos", label: "Pedidos", perm: "orders.view", hint: "Estados, notas y entregas" },
   { href: "/admin/pagos", label: "Pagos por verificar", perm: "payments.verify", hint: "Revisar comprobantes de Yape, Plin y transferencias" },
   { href: "/admin/personalizados", label: "Personalizados", perm: "custom.view", hint: "Solicitudes, cotizaciones y propuestas de diseño" },
