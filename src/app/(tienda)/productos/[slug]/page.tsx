@@ -9,6 +9,10 @@ import { buttonClasses } from "@/components/ui/button";
 import { Niche } from "@/components/ui/niche";
 import { getAvailability } from "@/modules/catalog/availability";
 import { findCategory, getProduct } from "@/modules/catalog/queries";
+import { getProductReviews } from "@/modules/catalog/reviews";
+import { FavoriteButton } from "@/modules/account/forms";
+import { getAccess } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
 import type { ProductDetail } from "@/modules/catalog/types";
 
 export async function generateMetadata({ params }: PageProps<"/productos/[slug]">): Promise<Metadata> {
@@ -88,6 +92,10 @@ async function ProductContent({ params }: PageProps<"/productos/[slug]">) {
         <div className="lg:col-span-5">
           {TYPE_LABEL[product.productType] && <p className="eyebrow">{TYPE_LABEL[product.productType]}</p>}
           <h1 className="mt-3 font-display text-5xl font-medium leading-tight">{product.name}</h1>
+          <div className="mt-3 flex flex-wrap items-center gap-6">
+            <Suspense fallback={null}><RatingSummary productId={product.id} /></Suspense>
+            <Suspense fallback={null}><Favorite productId={product.id} slug={product.slug} /></Suspense>
+          </div>
 
           <div className="mt-8">
             <Suspense fallback={<p className="text-ink-muted">Consultando disponibilidad…</p>}>
@@ -134,7 +142,61 @@ async function ProductContent({ params }: PageProps<"/productos/[slug]">) {
           )}
         </div>
       </div>
+      <Suspense fallback={null}><Reviews productId={product.id} /></Suspense>
     </div>
+  );
+}
+
+function Stars({ value, size = "text-base" }: { value: number; size?: string }) {
+  const full = Math.round(value);
+  return (
+    <span className={`${size} tracking-wider`} aria-label={`${value} de 5 estrellas`}>
+      <span className="text-wood">{"★".repeat(full)}</span><span className="text-beige">{"★".repeat(5 - full)}</span>
+    </span>
+  );
+}
+
+async function RatingSummary({ productId }: { productId: string }) {
+  const { average, total } = await getProductReviews(productId);
+  if (!total || average == null) return null;
+  return (
+    <a href="#resenas" className="flex items-center gap-2 text-sm text-ink-muted hover:text-brown">
+      <Stars value={average} /> {average.toFixed(1)} · {total} reseña{total === 1 ? "" : "s"}
+    </a>
+  );
+}
+
+async function Favorite({ productId, slug }: { productId: string; slug: string }) {
+  const me = await getAccess();
+  let initial = false;
+  if (me) {
+    const supabase = await createClient();
+    const { data } = await supabase.from("favorites").select("product_id").eq("product_id", productId).maybeSingle();
+    initial = !!data;
+  }
+  return <FavoriteButton productId={productId} slug={slug} initial={initial} />;
+}
+
+async function Reviews({ productId }: { productId: string }) {
+  const { reviews, average, total } = await getProductReviews(productId);
+  if (!total) return null;
+  return (
+    <section id="resenas" className="mt-20 border-t border-beige pt-12">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h2 className="font-display text-3xl">Lo que dicen quienes la compraron</h2>
+        {average != null && <p className="flex items-center gap-3"><Stars value={average} size="text-xl" /><span className="font-display text-2xl">{average.toFixed(1)}</span><span className="text-sm text-ink-muted">({total})</span></p>}
+      </div>
+      <ul className="mt-8 grid gap-8 md:grid-cols-2">
+        {reviews.map((r) => (
+          <li key={r.id} className="border-l-2 border-wood-light pl-5">
+            <Stars value={r.rating} />
+            {r.title && <p className="mt-2 font-medium">{r.title}</p>}
+            {r.body && <p className="mt-1 leading-relaxed whitespace-pre-line">{r.body}</p>}
+            <p className="mt-2 text-xs text-ink-muted">{r.author} · compra verificada</p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

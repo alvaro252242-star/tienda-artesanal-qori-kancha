@@ -8,6 +8,11 @@ import { formatMoney } from "@/lib/format";
 import { type CheckoutState, placeOrder } from "./actions";
 import type { PaymentMethod, ShippingOption } from "./options";
 
+export type SavedAddress = {
+  id: string; label: string | null; recipient: string; line1: string; line2: string | null; city: string;
+  region: string | null; postal_code: string | null; country: string; is_default: boolean;
+};
+
 export function CheckoutForm({
   shipping,
   payments,
@@ -15,19 +20,24 @@ export function CheckoutForm({
   currency,
   defaults,
   countryNames,
+  savedAddresses = [],
 }: {
   shipping: ShippingOption[];
   payments: PaymentMethod[];
   subtotalCents: number;
   currency: string;
-  defaults: { email?: string; fullName?: string };
+  defaults: { email?: string; fullName?: string; phone?: string };
   countryNames: Record<string, string>;
+  savedAddresses?: SavedAddress[];
 }) {
   const [state, action, pending] = useActionState<CheckoutState, FormData>(placeOrder, { status: "idle" });
   const [shipKey, setShipKey] = useState(shipping[0]?.key ?? "");
   const ship = shipping.find((s) => s.key === shipKey);
   const e = state.fieldErrors ?? {};
   const testMode = payments.some((p) => p.isTestMode);
+  const usable = savedAddresses.filter((a) => !ship || ship.countries.length === 0 || ship.countries.includes(a.country));
+  const [addrId, setAddrId] = useState(usable[0]?.id ?? "");
+  const addr = usable.find((a) => a.id === addrId);
 
   return (
     <form action={action} className="grid gap-12 lg:grid-cols-[1fr_22rem]" noValidate>
@@ -40,7 +50,7 @@ export function CheckoutForm({
           <legend className="font-display text-3xl">1. Tus datos</legend>
           <Field label="Correo" name="email" type="email" autoComplete="email" required defaultValue={defaults.email} errors={e.email} />
           <Field label="Nombre completo" name="fullName" autoComplete="name" required defaultValue={defaults.fullName} errors={e.fullName} />
-          <Field label="Teléfono o WhatsApp (opcional)" name="phone" type="tel" autoComplete="tel" errors={e.phone} />
+          <Field label="Teléfono o WhatsApp (opcional)" name="phone" type="tel" autoComplete="tel" defaultValue={defaults.phone} errors={e.phone} />
         </fieldset>
 
         <fieldset className="space-y-4">
@@ -68,16 +78,26 @@ export function CheckoutForm({
           <input type="hidden" name="requiresAddress" value={ship?.requiresAddress ? "true" : "false"} />
 
           {ship?.requiresAddress && (
-            <div className="grid gap-5 pt-4 sm:grid-cols-2">
-              <div className="sm:col-span-2"><Field label="Quién recibe" name="recipient" autoComplete="name" errors={e.recipient} /></div>
-              <div className="sm:col-span-2"><Field label="Dirección" name="line1" autoComplete="address-line1" errors={e.line1} /></div>
-              <div className="sm:col-span-2"><Field label="Departamento, piso, interior (opcional)" name="line2" autoComplete="address-line2" /></div>
-              <Field label="Ciudad" name="city" autoComplete="address-level2" errors={e.city} />
-              <Field label="Región o provincia" name="region" autoComplete="address-level1" />
-              <Field label="Código postal (opcional)" name="postalCode" autoComplete="postal-code" />
+            <div key={addrId || "nueva"} className="grid gap-5 pt-4 sm:grid-cols-2">
+              {usable.length > 0 && (
+                <div className="sm:col-span-2">
+                  <label htmlFor="f-saved" className="block text-sm font-medium">Tus direcciones</label>
+                  <select id="f-saved" value={addrId} onChange={(ev) => setAddrId(ev.target.value)}
+                    className="mt-2 h-12 w-full rounded-xs border border-beige bg-warm-white px-4">
+                    {usable.map((a) => <option key={a.id} value={a.id}>{a.label ? `${a.label}: ` : ""}{a.line1}, {a.city}</option>)}
+                    <option value="">Otra dirección</option>
+                  </select>
+                </div>
+              )}
+              <div className="sm:col-span-2"><Field label="Quién recibe" name="recipient" autoComplete="name" defaultValue={addr?.recipient} errors={e.recipient} /></div>
+              <div className="sm:col-span-2"><Field label="Dirección" name="line1" autoComplete="address-line1" defaultValue={addr?.line1} errors={e.line1} /></div>
+              <div className="sm:col-span-2"><Field label="Departamento, piso, interior (opcional)" name="line2" autoComplete="address-line2" defaultValue={addr?.line2 ?? undefined} /></div>
+              <Field label="Ciudad" name="city" autoComplete="address-level2" defaultValue={addr?.city} errors={e.city} />
+              <Field label="Región o provincia" name="region" autoComplete="address-level1" defaultValue={addr?.region ?? undefined} />
+              <Field label="Código postal (opcional)" name="postalCode" autoComplete="postal-code" defaultValue={addr?.postal_code ?? undefined} />
               <div>
                 <label htmlFor="f-country" className="block text-sm font-medium">País</label>
-                <select id="f-country" name="country" autoComplete="country" defaultValue={ship.countries[0]}
+                <select id="f-country" name="country" autoComplete="country" defaultValue={addr && ship.countries.includes(addr.country) ? addr.country : ship.countries[0]}
                   className="mt-2 h-12 w-full rounded-xs border border-beige bg-warm-white px-4">
                   {ship.countries.map((c) => <option key={c} value={c}>{countryNames[c] ?? c}</option>)}
                 </select>

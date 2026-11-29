@@ -5,7 +5,8 @@ import { buttonClasses } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
 import { getAccess } from "@/lib/auth/session";
 import { getCart } from "@/modules/cart/cart";
-import { CheckoutForm } from "@/modules/checkout/checkout-form";
+import { CheckoutForm, type SavedAddress } from "@/modules/checkout/checkout-form";
+import { createClient } from "@/lib/supabase/server";
 import { COUNTRY_NAMES, getCheckoutOptions } from "@/modules/checkout/options";
 
 export const metadata: Metadata = { title: "Finalizar compra", robots: { index: false } };
@@ -50,6 +51,17 @@ async function Checkout() {
       </div>
     );
   }
+  // Direcciones guardadas del cliente con sesión (RLS: solo las suyas).
+  let saved: SavedAddress[] = [];
+  let phone: string | undefined;
+  if (access) {
+    const supabase = await createClient();
+    const { data: c } = await supabase.from("customers")
+      .select("phone, addresses(id, label, recipient, line1, line2, city, region, postal_code, country, is_default)")
+      .eq("profile_id", access.userId).maybeSingle();
+    phone = c?.phone ?? undefined;
+    saved = ((c?.addresses ?? []) as SavedAddress[]).sort((a, b) => Number(b.is_default) - Number(a.is_default));
+  }
   return (
     <div className="mt-10">
       <ul className="mb-10 space-y-1 text-sm text-ink-muted">
@@ -71,7 +83,8 @@ async function Checkout() {
         payments={options.payments}
         subtotalCents={cart.subtotalCents}
         currency={cart.currency}
-        defaults={{ email: access?.email ?? undefined, fullName: access?.fullName ?? undefined }}
+        defaults={{ email: access?.email ?? undefined, fullName: access?.fullName ?? undefined, phone }}
+        savedAddresses={saved}
         countryNames={COUNTRY_NAMES}
       />
     </div>

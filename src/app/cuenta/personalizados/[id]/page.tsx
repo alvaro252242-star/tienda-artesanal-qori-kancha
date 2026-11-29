@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PanelShell } from "@/components/layout/panel-shell";
+import { AccountShell } from "@/modules/account/shell";
 import { requireUser } from "@/lib/auth/session";
 import { formatDate, formatDay, formatMoney } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -70,7 +70,7 @@ async function Detail({ params }: { params: PageProps<"/cuenta/personalizados/[i
   const step = STEP_OF[status];
 
   return (
-    <PanelShell area="Mi cuenta" userName={me.fullName ?? me.email ?? ""} nav={[{ href: "/cuenta", label: "Mi cuenta" }]}>
+    <AccountShell me={me}>
       <Link href="/cuenta" className="text-sm text-brown">← Mi cuenta</Link>
       <p className="mt-6 eyebrow">{r.number} · {CUSTOM_STATUS[status]}</p>
       <h1 className="mt-2 font-display text-4xl font-medium">{r.product_kind}</h1>
@@ -197,7 +197,7 @@ async function Detail({ params }: { params: PageProps<"/cuenta/personalizados/[i
           <p className="mt-3 text-sm text-ink-muted">Cantidad: {r.quantity}</p>
         </aside>
       </div>
-    </PanelShell>
+    </AccountShell>
   );
 }
 

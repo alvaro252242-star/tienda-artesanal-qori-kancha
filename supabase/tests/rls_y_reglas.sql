@@ -359,6 +359,83 @@ select tests.login('cli_a');
 select tests.throws($$select * from public.finance_summary(current_date, current_date)$$, 'Un cliente no ve finanzas');
 select tests.logout();
 
+-- 10. Fase 4: cuenta del cliente ----------------------------------------------------------------
+select tests.login('cli_a');
+update public.customers set full_name = 'Ana Quispe', phone = '999111222' where profile_id = tests.id('cli_a');
+select tests.ok((select full_name = 'Ana Quispe' from public.customers where profile_id = tests.id('cli_a')), 'El cliente edita su nombre y teléfono');
+select tests.throws($$update public.customers set segment = 'VIP' where profile_id = tests.id('cli_a')$$, 'El cliente no cambia su segmento');
+select tests.throws($$update public.customers set email = 'otro@x.invalid' where profile_id = tests.id('cli_a')$$, 'El cliente no cambia su correo de ficha');
+with x as (
+  insert into public.addresses (customer_id, recipient, line1, city, country)
+  values ((select id from public.customers where profile_id = tests.id('cli_a')), 'Ana Quispe', 'Av. Sol 123', 'Cusco', 'PE') returning id
+)
+insert into tests.ids (key, id) select 'addr2', id from x;
+select public.set_default_address(tests.id('addr2'));
+select public.set_default_address((select id from public.addresses where line1 = 'Calle 1'));
+select tests.ok((select count(*) = 1 from public.addresses where is_default), 'Solo una dirección predeterminada');
+select tests.logout();
+select tests.login('cli_b');
+select tests.throws($$select public.set_default_address(tests.id('addr2'))$$, 'Otro cliente no toca direcciones ajenas');
+select tests.throws($$insert into public.favorites (customer_id, product_id) values ((select id from public.customers where profile_id = tests.id('cli_b')), tests.id('draft'))$$,
+  'No se marcan como favoritos productos no publicados');
+insert into public.favorites (customer_id, product_id) values ((select id from public.customers where profile_id = tests.id('cli_b')), tests.id('product'));
+select tests.ok((select count(*) = 1 from public.favorites), 'El cliente guarda un favorito');
+select tests.logout();
+select tests.login('cli_a');
+select tests.ok((select count(*) = 0 from public.favorites), 'Los favoritos son privados');
+-- Reseña y devolución: el pedido personalizado se entrega
+select tests.logout();
+select tests.login('owner');
+select public.update_order_status(tests.id('order'), 'preparing', null);
+select public.update_order_status(tests.id('order'), 'delivered', null);
+select tests.logout();
+select tests.login('cli_a');
+select tests.throws($$insert into public.reviews (product_id, customer_id, order_item_id, rating, body)
+  select tests.id('product'), (select id from public.customers where profile_id = tests.id('cli_a')), oi.id, 5, 'Hermoso'
+  from public.order_items oi where oi.order_id = tests.id('order')$$, 'No se reseña un producto que no se compró');
+insert into public.reviews (product_id, customer_id, order_item_id, rating, title, body)
+select oi.product_id, (select id from public.customers where profile_id = tests.id('cli_a')), oi.id, 5, 'Precioso', 'Quedó tal como lo pedí'
+from public.order_items oi where oi.order_id = tests.id('order');
+select tests.ok((select count(*) = 1 from public.reviews), 'Reseña tras compra entregada');
+select tests.throws($$insert into public.reviews (product_id, customer_id, order_item_id, rating)
+  select oi.product_id, (select id from public.customers where profile_id = tests.id('cli_a')), oi.id, 4
+  from public.order_items oi where oi.order_id = tests.id('order')$$, 'Una sola reseña por producto comprado');
+update public.reviews set status = 'approved';
+select tests.ok((select count(*) = 0 from public.reviews where status = 'approved'), 'El cliente no aprueba su propia reseña: queda pendiente');
+select tests.throws($$select public.request_return(tests.id('order'), '[]', 'Llegó con una grieta')$$, 'Devolución sin productos se rechaza');
+select tests.throws($$select public.request_return(tests.id('order'),
+  (select jsonb_build_array(jsonb_build_object('order_item_id', id, 'quantity', 5)) from public.order_items where order_id = tests.id('order')), 'Llegó con una grieta')$$,
+  'No se devuelve más de lo comprado');
+insert into tests.ids (key, id) select 'ret', public.request_return(tests.id('order'),
+  (select jsonb_build_array(jsonb_build_object('order_item_id', id, 'quantity', 1)) from public.order_items where order_id = tests.id('order')), 'Llegó con una grieta');
+select tests.throws($$insert into public.returns (order_id, customer_id, reason)
+  values (tests.id('order'), (select id from public.customers where profile_id = tests.id('cli_a')), 'Directo sin validar')$$, 'Las devoluciones solo se crean validadas');
+select tests.throws($$select public.resolve_return(tests.id('ret'), 'approved')$$, 'El cliente no aprueba su devolución');
+select tests.logout();
+select tests.login('cli_b');
+select tests.throws($$select public.request_return(tests.id('order'), '[]', 'Intento ajeno')$$, 'Otro cliente no pide devoluciones de pedidos ajenos');
+select tests.ok((select count(*) = 0 from public.returns), 'Otro cliente no ve devoluciones ajenas');
+select tests.logout();
+select tests.login('owner');
+update public.reviews set status = 'approved';
+select tests.ok((select count(*) = 1 from public.notifications where recipient_id = tests.id('owner') and type = 'return_requested'), 'El dueño recibe aviso de devolución');
+select public.resolve_return(tests.id('ret'), 'approved', 'Envíanos la pieza');
+select tests.throws($$select public.resolve_return(tests.id('ret'), 'refunded')$$, 'No se reembolsa antes de recibir');
+select public.resolve_return(tests.id('ret'), 'received', null, false);
+select public.resolve_return(tests.id('ret'), 'refunded', 'Devuelto por Yape');
+insert into tests.ids (key, id) select 'special', product_id from public.order_items where order_id = tests.id('order') limit 1;
+update public.products set status = 'published' where id = tests.id('special');
+select tests.ok((select status = 'refunded' from public.returns where id = tests.id('ret')), 'La devolución avanza aprobada → recibida → reembolsada');
+select tests.logout();
+select tests.anon();
+select tests.ok((select count(*) = 1 and min(author) = 'Ana Q.' from public.product_reviews(tests.id('special'))),
+  'Las reseñas aprobadas son públicas sin datos privados');
+select tests.ok((select count(*) = 0 from public.reviews where status <> 'approved'), 'Anónimo no ve reseñas pendientes');
+select tests.logout();
+select tests.login('cli_a');
+select tests.ok((select count(*) >= 1 from public.notifications where type like 'return_%'), 'El cliente recibe avisos de su devolución');
+select tests.logout();
+
 -- Resultado: lanza un error con el resumen para deshacer todo lo anterior.
 do $$
 declare v_total int; v_fail int; v_report text;

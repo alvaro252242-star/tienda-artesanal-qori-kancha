@@ -8,6 +8,8 @@ export const ADMIN_NAV = [
   { href: "/admin/pagos", label: "Pagos por verificar" },
   { href: "/admin/personalizados", label: "Personalizados" },
   { href: "/admin/clientes", label: "Clientes" },
+  { href: "/admin/resenas", label: "Reseñas" },
+  { href: "/admin/devoluciones", label: "Devoluciones" },
   { href: "/admin/finanzas", label: "Finanzas" },
   { href: "/admin/categorias", label: "Categorías" },
   { href: "/admin/configuracion", label: "Pagos y entregas" },

@@ -2,7 +2,7 @@ import { CUSTOM_STATUS, type CustomStatus } from "@/modules/custom/labels";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { PanelShell, PendingModule } from "@/components/layout/panel-shell";
+import { AccountShell } from "@/modules/account/shell";
 import { requireUser } from "@/lib/auth/session";
 import { formatDate, formatMoney } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -24,9 +24,7 @@ async function Account() {
       ])
     : [{ data: [] }, { data: [] }];
   return (
-    <PanelShell area="Mi cuenta" userName={name}
-      nav={[...(me.isStaff ? [{ href: "/trabajo", label: "Panel de trabajo" }] : []),
-            ...(me.isOwner ? [{ href: "/admin", label: "Panel del dueño" }] : [])]}>
+    <AccountShell me={me}>
       <h1 className="font-display text-4xl font-medium">Hola, {name.split(" ")[0]}</h1>
       <p className="mt-2 text-ink-muted">{me.email}</p>
       <section className="mt-10 grid gap-10 lg:grid-cols-2">
@@ -84,14 +82,17 @@ async function Account() {
           </ul>
         </div>
         <div>
-          <h2 className="eyebrow">Próximamente</h2>
+          <h2 className="eyebrow">Tu cuenta</h2>
           <ul className="mt-4">
-            <PendingModule title="Direcciones" phase="Fase 4" />
-            <PendingModule title="Favoritos" phase="Fase 4" />
+            {[["/cuenta/perfil", "Perfil y direcciones"], ["/cuenta/favoritos", "Favoritos"], ["/cuenta/resenas", "Reseñas"], ["/cuenta/devoluciones", "Devoluciones"]].map(([href, label]) => (
+              <li key={href} className="border-b border-beige py-4">
+                <Link href={href} className="text-brown underline-offset-4 hover:underline">{label}</Link>
+              </li>
+            ))}
           </ul>
         </div>
       </section>
-    </PanelShell>
+    </AccountShell>
   );
 }
 
