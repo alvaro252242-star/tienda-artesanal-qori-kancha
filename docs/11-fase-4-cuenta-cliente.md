@@ -36,5 +36,5 @@ Fecha: 29 de noviembre de 2026.
 
 ## Pendiente
 
-- Aplicar `fase4-1-aplicar.sql` y correr `fase4-2-pruebas.sql` en Supabase (120 de 120).
+- ~~Aplicar en Supabase~~ Hecho el 29/11/2026: 120 de 120 pruebas en producción.
 - Plazo máximo para pedir devoluciones: no se inventó; se define con el dueño.
