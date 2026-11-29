@@ -13,8 +13,7 @@ import { ProductForm } from "@/modules/admin/products/product-form";
 import { getCategoryOptions, getLocations } from "@/modules/admin/products/queries";
 import { AdminShell } from "@/modules/admin/shell";
 import { integrations } from "@/lib/env";
-import { clearSpin } from "@/modules/admin/photos/actions";
-import { type AiJob, AiJobsPanel, type OriginalPhoto, OriginalsPanel, OriginalUploader, SpinUploader } from "@/modules/admin/photos/studio";
+import { type AiJob, AiJobsPanel, type OriginalPhoto, OriginalsPanel, OriginalUploader } from "@/modules/admin/photos/studio";
 
 export const metadata: Metadata = { title: "Editar producto", robots: { index: false } };
 
@@ -61,7 +60,6 @@ async function Editor({ params, searchParams }: PageProps<"/admin/productos/[id]
   type Img = { id: string; storage_bucket: string; storage_path: string; alt: string | null; kind: string; position: number; approved_at: string | null; is_ai_generated: boolean; created_at: string };
   const allImages = (p.images ?? []) as Img[];
   const images = allImages.filter((i) => i.kind === "catalog").sort((a, b) => a.position - b.position);
-  const spinCount = allImages.filter((i) => i.kind === "angle_360").length;
   const originalsRaw = allImages.filter((i) => i.kind === "original").sort((a, b) => b.created_at.localeCompare(a.created_at));
   const jobsRaw = jobsRes.data ?? [];
   // Originales y propuestas viven en buckets privados: se muestran con enlaces firmados de 1 hora.
@@ -181,21 +179,6 @@ async function Editor({ params, searchParams }: PageProps<"/admin/productos/[id]
             </div>
           </section>
 
-          <section>
-            <h2 className="font-display text-3xl">Vista 360</h2>
-            <p className="mt-2 text-sm text-ink-muted">
-              {spinCount > 0 ? `${spinCount} fotos cargadas. La ficha muestra el visor para girar la pieza.` : "Aún no hay vista 360 para este producto."}
-            </p>
-            <div className="mt-6 flex flex-wrap items-start gap-6">
-              <SpinUploader productId={p.id} current={spinCount} />
-              {spinCount > 0 && (
-                <form action={clearSpin}>
-                  <input type="hidden" name="productId" value={p.id} />
-                  <button className="h-11 text-sm text-status-error">Quitar vista 360</button>
-                </form>
-              )}
-            </div>
-          </section>
 
           <section>
             <h2 className="font-display text-3xl">Opciones y precios</h2>

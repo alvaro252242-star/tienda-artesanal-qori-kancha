@@ -69,7 +69,7 @@ async function Dashboard() {
         </Link>
       </div>
       <p className="mt-4 max-w-2xl text-sm text-ink-muted">
-        <strong className="font-medium text-ink">Editor de fotos IA y vista 360:</strong> están dentro de cada producto, en{" "}
+        <strong className="font-medium text-ink">Editor de fotos IA:</strong> está dentro de cada producto, en{" "}
         <Link href="/admin/productos" className="text-brown underline underline-offset-4">Productos</Link>. Crea o abre un producto y baja a “Originales y editor IA”.
       </p>
       <h2 className="eyebrow mt-16">Próximos módulos</h2>

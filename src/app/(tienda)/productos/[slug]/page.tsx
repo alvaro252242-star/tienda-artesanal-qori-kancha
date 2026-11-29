@@ -4,7 +4,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AddToCart } from "@/components/catalog/add-to-cart";
-import { SpinViewer } from "@/components/catalog/spin-viewer";
 import { CraftIcon } from "@/components/icons/craft-icon";
 import { buttonClasses } from "@/components/ui/button";
 import { Niche } from "@/components/ui/niche";
@@ -15,7 +14,6 @@ import { FavoriteButton } from "@/modules/account/forms";
 import { getAccess } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import type { ProductDetail } from "@/modules/catalog/types";
-import { SPIN_MIN_FRAMES } from "@/modules/admin/photos/labels";
 
 export async function generateMetadata({ params }: PageProps<"/productos/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -90,12 +88,6 @@ async function ProductContent({ params }: PageProps<"/productos/[slug]">) {
                 </li>
               ))}
             </ul>
-          )}
-          {product.spin.length >= SPIN_MIN_FRAMES && (
-            <section aria-label="Vista 360" className="pt-4">
-              <p className="eyebrow mb-3">Vista 360</p>
-              <SpinViewer frames={product.spin} alt={product.name} />
-            </section>
           )}
           {product.images.some((i) => i.isAiGenerated) && (
             <p className="text-xs text-ink-muted">Algunas imágenes fueron mejoradas digitalmente y aprobadas por la tienda.</p>

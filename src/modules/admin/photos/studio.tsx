@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { Status } from "../products/product-form";
 import type { ActionState } from "../utils";
-import { publishOriginal, registerOriginal, registerSpin, reviewAiJob, runAiEdit } from "./actions";
-import { AI_MAX_MB, AI_OPERATIONS, AI_STATUS, type AiOperation, ORIGINAL_MAX_MB, ORIGINAL_TYPES, SPIN_MAX_FRAMES, SPIN_MIN_FRAMES } from "./labels";
+import { publishOriginal, registerOriginal, reviewAiJob, runAiEdit } from "./actions";
+import { AI_MAX_MB, AI_OPERATIONS, AI_STATUS, type AiOperation, ORIGINAL_MAX_MB, ORIGINAL_TYPES } from "./labels";
 
 export type OriginalPhoto = { id: string; url: string | null; sizeMb: number | null; createdAt: string };
 export type AiJob = {
@@ -195,58 +195,6 @@ export function AiJobsPanel({ jobs, canManage, productName }: { jobs: AiJob[]; c
           </ul>
         </details>
       )}
-    </div>
-  );
-}
-
-export function SpinUploader({ productId, current }: { productId: string; current: number }) {
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-
-  async function upload(list: FileList | null) {
-    if (!list?.length) return;
-    const files = Array.from(list).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    if (files.length < SPIN_MIN_FRAMES || files.length > SPIN_MAX_FRAMES) {
-      setMsg(`Elige entre ${SPIN_MIN_FRAMES} y ${SPIN_MAX_FRAMES} fotos de la misma vuelta`);
-      return;
-    }
-    if (files.some((f) => !ORIGINAL_TYPES.includes(f.type) || f.size > 10 * 1024 * 1024)) {
-      setMsg("Usa JPG, PNG o WEBP de hasta 10 MB cada una");
-      return;
-    }
-    setBusy(true);
-    setMsg(`Subiendo 0 de ${files.length}…`);
-    const supabase = createClient();
-    const batch = crypto.randomUUID().slice(0, 8);
-    const paths: string[] = [];
-    for (const [i, f] of files.entries()) {
-      const path = `products/${productId}/360/${batch}-${String(i).padStart(3, "0")}.${extOf(f.type)}`;
-      const up = await supabase.storage.from("catalog").upload(path, f, { contentType: f.type, cacheControl: "31536000" });
-      if (up.error) {
-        if (paths.length) await supabase.storage.from("catalog").remove(paths);
-        setMsg(`No se pudo subir ${f.name}; no se cambió nada`);
-        setBusy(false);
-        return;
-      }
-      paths.push(path);
-      setMsg(`Subiendo ${i + 1} de ${files.length}…`);
-    }
-    const res = await registerSpin(productId, paths);
-    if (!res.ok) await supabase.storage.from("catalog").remove(paths);
-    setMsg(res.ok ? "Vista 360 lista" : res.message ?? "No se pudo guardar");
-    setBusy(false);
-  }
-
-  return (
-    <div>
-      <label className={`inline-flex h-11 cursor-pointer items-center border border-ink px-6 text-xs font-semibold tracking-[0.16em] uppercase transition-colors hover:bg-ink hover:text-warm-white ${busy ? "opacity-50" : ""}`}>
-        {busy ? "Subiendo…" : current > 0 ? "Reemplazar vista 360" : "Subir fotos 360"}
-        <input type="file" accept={ORIGINAL_TYPES.join(",")} multiple disabled={busy} className="sr-only" onChange={(e) => upload(e.target.files)} />
-      </label>
-      <p className="mt-2 text-xs text-ink-muted">
-        Fotos reales tomadas girando la pieza ({SPIN_MIN_FRAMES} a {SPIN_MAX_FRAMES}, mismo encuadre y luz). Se ordenan por nombre de archivo.
-      </p>
-      {msg && <p className="mt-2 text-sm" aria-live="polite">{msg}</p>}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-# Fase 8 · Editor de fotos con IA y vista 360
+# Fase 8 · Editor de fotos con IA
 
 ## Qué hace
 
@@ -13,9 +13,7 @@ En **Panel → Productos → (producto)** hay dos secciones nuevas:
 4. Una persona con `catalog.manage` la **aprueba** (se copia al catálogo, marcada `is_ai_generated`) o la **descarta**. Nada llega a la tienda sin esa aprobación. La marca de IA no se puede quitar a mano.
 5. En la ficha pública, las fotos aprobadas con IA llevan la nota “Foto real retocada con IA”.
 
-**Vista 360**
-- Se suben entre 8 y 72 fotos reales tomadas girando la pieza (mismo encuadre y luz), ordenadas por nombre de archivo. Reemplazar sube una vuelta nueva y quita la anterior.
-- En la ficha aparece el visor: se arrastra con mouse o dedo, flechas del teclado, o “Girar sola”. Precarga los cuadros mostrando el avance.
+**Vista 360:** retirada a pedido de Alvaro (29-nov). La base conserva el tipo de imagen `angle_360` sin uso.
 
 ## Proveedor de IA (intercambiable)
 

@@ -7,7 +7,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { integrations } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { type ActionState, dbMessage } from "../utils";
-import { AI_MAX_MB, AI_OPERATIONS, type AiOperation, ORIGINAL_TYPES, SPIN_MAX_FRAMES } from "./labels";
+import { AI_MAX_MB, AI_OPERATIONS, type AiOperation, ORIGINAL_TYPES } from "./labels";
 
 function refresh(productId: string) {
   updateTag("products");
@@ -141,41 +141,4 @@ export async function reviewAiJob(_: ActionState, formData: FormData): Promise<A
   }
   refresh(job.product_id);
   return { status: "ok", message: "Foto aprobada: ya está en la tienda" };
-}
-
-/** Registra los cuadros de la vista 360 (fotos reales ya subidas a catalog/products/<id>/360/). Reemplaza la vista anterior. */
-export async function registerSpin(productId: string, paths: string[]) {
-  const me = await requirePermission("catalog.manage", "/admin/productos");
-  if (!uuid.safeParse(productId).success) return { ok: false, message: "Producto no válido" };
-  const prefix = `products/${productId}/360/`;
-  if (paths.length > SPIN_MAX_FRAMES || paths.some((p) => !p.startsWith(prefix) || p.includes(".."))) {
-    return { ok: false, message: "Rutas de fotos no válidas" };
-  }
-  const supabase = await createClient();
-  const { data: old } = await supabase.from("product_images").select("id, storage_path").eq("product_id", productId).eq("kind", "angle_360");
-  const now = new Date().toISOString();
-  const { error } = await supabase.from("product_images").insert(paths.map((p, i) => ({
-    product_id: productId, kind: "angle_360", storage_bucket: "catalog", storage_path: p, position: i,
-  })));
-  if (error) return { ok: false, message: dbMessage(error.message, "No se pudieron registrar las fotos") };
-  await supabase.from("product_images").update({ approved_by: me.userId, approved_at: now })
-    .eq("product_id", productId).eq("kind", "angle_360").in("storage_path", paths);
-  if (old?.length) await removeImages(supabase, old);
-  refresh(productId);
-  return { ok: true };
-}
-
-async function removeImages(supabase: Awaited<ReturnType<typeof createClient>>, rows: { id: string; storage_path: string }[]) {
-  await supabase.from("product_images").delete().in("id", rows.map((r) => r.id));
-  await supabase.storage.from("catalog").remove(rows.map((r) => r.storage_path));
-}
-
-export async function clearSpin(formData: FormData) {
-  await requirePermission("catalog.manage", "/admin/productos");
-  const productId = String(formData.get("productId"));
-  if (!uuid.safeParse(productId).success) return;
-  const supabase = await createClient();
-  const { data: rows } = await supabase.from("product_images").select("id, storage_path").eq("product_id", productId).eq("kind", "angle_360");
-  if (rows?.length) await removeImages(supabase, rows);
-  refresh(productId);
 }

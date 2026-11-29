@@ -20,6 +20,3 @@ export const ORIGINAL_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const ORIGINAL_MAX_MB = 20;
 /** Lo que se envía a la IA: por encima de esto se pide una foto más liviana. */
 export const AI_MAX_MB = 8;
-/** Mínimo de fotos para armar la vista 360. */
-export const SPIN_MIN_FRAMES = 8;
-export const SPIN_MAX_FRAMES = 72;
