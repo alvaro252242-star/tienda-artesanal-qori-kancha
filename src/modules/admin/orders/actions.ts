@@ -53,3 +53,29 @@ export async function addOrderNote(_: ActionState, formData: FormData): Promise<
   revalidatePath(`/admin/pedidos/${parsed.data.number}`);
   return { status: "ok", message: "Nota guardada" };
 }
+
+export async function registerShipment(_: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = z.object({
+    orderId: z.uuid(), number: z.string(),
+    carrier: z.string().trim().min(2, { error: "Indica la empresa de envío" }).max(80),
+    tracking: z.string().trim().max(80).optional(),
+    trackingUrl: z.union([z.literal(""), z.url({ protocol: /^https$/, error: "El enlace debe empezar con https://" })]).optional(),
+    packages: z.coerce.number().int().min(1).max(50).optional(),
+    weightKg: z.string().optional(),
+    note: z.string().trim().max(500).optional(),
+  }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Datos no válidos" };
+  await requirePermission("shipping.manage", "/admin/pedidos");
+  const d = parsed.data;
+  const kg = d.weightKg?.trim() ? Number(d.weightKg.replace(",", ".")) : null;
+  if (kg != null && (!Number.isFinite(kg) || kg <= 0 || kg > 1000)) return { status: "error", message: "Peso no válido (en kilos)" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("register_shipment", {
+    p_order: d.orderId, p_carrier: d.carrier, p_tracking: d.tracking || null, p_tracking_url: d.trackingUrl || null,
+    p_packages: d.packages ?? 1, p_weight_g: kg == null ? null : Math.round(kg * 1000), p_note: d.note || null,
+  });
+  if (error) return { status: "error", message: dbMessage(error.message) };
+  revalidatePath(`/admin/pedidos/${d.number}`);
+  revalidatePath("/admin/pedidos");
+  return { status: "ok", message: "Despacho registrado: el pedido quedó como enviado" };
+}

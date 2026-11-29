@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Status } from "../products/product-form";
 import type { ActionState } from "../utils";
-import { addOrderNote, changeOrderStatus, verifyPayment } from "./actions";
+import { addOrderNote, changeOrderStatus, registerShipment, verifyPayment } from "./actions";
 
 const idle: ActionState = { status: "idle" };
 const input = "h-10 w-full rounded-xs border border-beige bg-warm-white px-3 text-sm";
@@ -68,6 +68,27 @@ export function OrderNoteForm({ orderId, number }: { orderId: string; number: st
         <Button type="submit" variant="secondary" disabled={pending}>Guardar nota</Button>
         <Status state={state} />
       </div>
+    </form>
+  );
+}
+
+export function ShipmentForm({ orderId, number, carrier, weightG }: { orderId: string; number: string; carrier: string | null; weightG: number | null }) {
+  const [state, action, pending] = useActionState(registerShipment, idle);
+  if (state.status === "ok") return <Status state={state} />;
+  return (
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="orderId" value={orderId} />
+      <input type="hidden" name="number" value={number} />
+      <label className="block text-xs">Empresa de envío<input name="carrier" required defaultValue={carrier ?? ""} placeholder="Olva, Shalom, Serpost, DHL…" className={`mt-1 ${input}`} /></label>
+      <label className="block text-xs">N.º de guía o seguimiento<input name="tracking" maxLength={80} className={`mt-1 ${input}`} /></label>
+      <label className="block text-xs">Enlace de seguimiento (opcional)<input name="trackingUrl" type="url" placeholder="https://…" className={`mt-1 ${input}`} /></label>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block text-xs">Bultos<input name="packages" type="number" min={1} max={50} defaultValue={1} className={`mt-1 ${input}`} /></label>
+        <label className="block text-xs">Peso real (kg)<input name="weightKg" inputMode="decimal" defaultValue={weightG ? String(weightG / 1000) : ""} className={`mt-1 ${input}`} /></label>
+      </div>
+      <Button type="submit" disabled={pending}>{pending ? "Registrando…" : "Registrar despacho"}</Button>
+      <p className="text-xs text-ink-muted">El cliente verá la empresa y el número de seguimiento en su pedido.</p>
+      <Status state={state} />
     </form>
   );
 }

@@ -12,6 +12,8 @@ import {
   savedOrderCode,
 } from "@/modules/orders/orders";
 import { PaymentReportForm } from "@/modules/orders/payment-form";
+import { etaLabel } from "@/modules/checkout/eta";
+import { COUNTRY_NAMES } from "@/modules/checkout/options";
 
 export const metadata: Metadata = { title: "Tu pedido", robots: { index: false, follow: false } };
 
@@ -151,11 +153,28 @@ async function Order({ params, searchParams }: PageProps<"/pedido/[numero]">) {
           <h2 className="eyebrow">Entrega</h2>
           <p className="mt-3 font-medium">{order.shipping?.label}</p>
           {order.shipping?.description && <p className="text-sm text-ink-muted">{order.shipping.description}</p>}
+          {!order.shipment && etaLabel(order.shipping?.eta_min_days, order.shipping?.eta_max_days) && (
+            <p className="text-sm text-ink-muted">{etaLabel(order.shipping?.eta_min_days, order.shipping?.eta_max_days)} desde el envío</p>
+          )}
+          {order.shipment && (
+            <div className="mt-3 border-l-2 border-wood bg-cream px-4 py-3 text-sm">
+              <p>Enviado con <strong>{order.shipment.carrier}</strong> el {formatDate(order.shipment.shipped_at)}</p>
+              {order.shipment.tracking_number && (
+                <p className="mt-1">N.º de seguimiento:{" "}
+                  {order.shipment.tracking_url ? (
+                    <a href={order.shipment.tracking_url} target="_blank" rel="noopener noreferrer" className="font-medium text-brown underline underline-offset-4">
+                      {order.shipment.tracking_number} ↗
+                    </a>
+                  ) : <strong>{order.shipment.tracking_number}</strong>}
+                </p>
+              )}
+            </div>
+          )}
           {order.shipping_address && (
             <address className="mt-3 text-sm not-italic">
               {[order.shipping_address.recipient, order.shipping_address.line1, order.shipping_address.line2,
                 [order.shipping_address.city, order.shipping_address.region].filter(Boolean).join(", "),
-                order.shipping_address.country].filter(Boolean).map((l) => <span key={l} className="block">{l}</span>)}
+                COUNTRY_NAMES[order.shipping_address.country] ?? order.shipping_address.country].filter(Boolean).map((l) => <span key={l} className="block">{l}</span>)}
             </address>
           )}
         </div>

@@ -16,6 +16,7 @@ const schema = z.object({
   position: z.coerce.number().int().min(0).max(9999).optional(),
   isVisible: z.literal("on").optional(),
   acceptsCustom: z.literal("on").optional(),
+  hsCode: z.union([z.literal(""), z.string().trim().regex(/^\d{4}(\.?\d{2}){0,3}$/, { error: "Partida HS: solo números, por ejemplo 6913.90" })]).optional(),
 });
 
 export async function saveCategory(_: ActionState, formData: FormData): Promise<ActionState> {
@@ -33,6 +34,7 @@ export async function saveCategory(_: ActionState, formData: FormData): Promise<
     position: d.position ?? 0,
     is_visible: d.isVisible === "on",
     accepts_custom_requests: d.acceptsCustom === "on",
+    hs_code: d.hsCode || null,
   };
   const supabase = await createClient();
   const { error } = d.id

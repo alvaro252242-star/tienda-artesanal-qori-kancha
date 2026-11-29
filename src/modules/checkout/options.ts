@@ -10,6 +10,10 @@ export type ShippingOption = {
   currency: string;
   requiresAddress: boolean;
   countries: string[];
+  etaMinDays: number | null;
+  etaMaxDays: number | null;
+  /** false cuando el pedido supera el peso máximo de la opción. */
+  available?: boolean;
 };
 export type PaymentMethod = { key: string; label: string; instructions: string | null; isTestMode: boolean };
 
@@ -23,7 +27,7 @@ export async function getCheckoutOptions(): Promise<{ shipping: ShippingOption[]
   const [ship, pay] = await Promise.all([
     supabase
       .from("shipping_options")
-      .select("key, label, description, price_cents, currency, requires_address, countries")
+      .select("key, label, description, price_cents, currency, requires_address, countries, eta_min_days, eta_max_days")
       .eq("enabled", true)
       .order("position"),
     supabase
@@ -45,6 +49,8 @@ export async function getCheckoutOptions(): Promise<{ shipping: ShippingOption[]
       currency: s.currency,
       requiresAddress: s.requires_address,
       countries: s.countries,
+      etaMinDays: s.eta_min_days,
+      etaMaxDays: s.eta_max_days,
     })),
     payments: (pay.data ?? []).map((p) => ({
       key: p.key,

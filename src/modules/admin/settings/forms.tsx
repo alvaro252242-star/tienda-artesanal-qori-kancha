@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { centsToInput } from "../utils";
 import { Status } from "../products/product-form";
-import { saveShippingOption, saveStoreSettings, savePaymentMethod } from "./actions";
+import { saveShippingDefaults, saveShippingOption, saveStoreSettings, savePaymentMethod } from "./actions";
 
 const input = "mt-1 h-10 w-full rounded-xs border border-beige bg-warm-white px-3 text-sm";
 const PLACEHOLDER: Record<string, string> = {
@@ -35,7 +35,10 @@ export function PaymentMethodForm({ m }: { m: { key: string; label: string; enab
   );
 }
 
-export type ShippingRow = { key: string; label: string; description: string | null; priceCents: number; requiresAddress: boolean; countries: string[]; enabled: boolean; position: number };
+export type ShippingRow = {
+  key: string; label: string; description: string | null; priceCents: number; requiresAddress: boolean; countries: string[]; enabled: boolean; position: number;
+  perKgCents: number; freeOverCents: number | null; maxWeightG: number | null; etaMin: number | null; etaMax: number | null; carrier: string | null;
+};
 
 export function ShippingForm({ s }: { s?: ShippingRow }) {
   const [state, action, pending] = useActionState(saveShippingOption, { status: "idle" });
@@ -43,9 +46,15 @@ export function ShippingForm({ s }: { s?: ShippingRow }) {
     <form action={action} className={`grid gap-3 border p-5 sm:grid-cols-6 ${s?.enabled ? "border-wood bg-cream" : "border-beige"}`}>
       {s && <input type="hidden" name="key" value={s.key} />}
       <label className="text-xs sm:col-span-3">Nombre<input name="label" required defaultValue={s?.label} placeholder="Envío en Cusco" className={input} /></label>
-      <label className="text-xs">Precio S/<input name="price" inputMode="decimal" defaultValue={centsToInput(s?.priceCents ?? 0)} className={input} /></label>
+      <label className="text-xs">Precio hasta 1 kg (S/)<input name="price" inputMode="decimal" defaultValue={centsToInput(s?.priceCents ?? 0)} className={input} /></label>
       <label className="text-xs">Países<input name="countries" defaultValue={s?.countries.join(", ") ?? "PE"} className={input} /></label>
       <label className="text-xs">Orden<input name="position" type="number" min={0} defaultValue={s?.position ?? 0} className={input} /></label>
+      <label className="text-xs">Cada kg adicional (S/)<input name="perKg" inputMode="decimal" defaultValue={centsToInput(s?.perKgCents ?? 0)} className={input} /></label>
+      <label className="text-xs">Gratis desde (S/)<input name="freeOver" inputMode="decimal" defaultValue={centsToInput(s?.freeOverCents)} placeholder="—" className={input} /></label>
+      <label className="text-xs">Peso máximo (kg)<input name="maxKg" inputMode="decimal" defaultValue={s?.maxWeightG ? String(s.maxWeightG / 1000) : ""} placeholder="—" className={input} /></label>
+      <label className="text-xs">Llega en (días, mín.)<input name="etaMin" inputMode="numeric" defaultValue={s?.etaMin ?? ""} className={input} /></label>
+      <label className="text-xs">Llega en (días, máx.)<input name="etaMax" inputMode="numeric" defaultValue={s?.etaMax ?? ""} className={input} /></label>
+      <label className="text-xs">Empresa<input name="carrier" defaultValue={s?.carrier ?? ""} placeholder="Olva, Shalom, DHL…" className={input} /></label>
       <label className="text-xs sm:col-span-6">Descripción para el cliente
         <input name="description" defaultValue={s?.description ?? ""} placeholder="Entrega en 1 a 3 días hábiles" className={input} />
       </label>
@@ -74,6 +83,25 @@ export function StoreSettingsForm({ v }: { v: { contactEmail: string; contactPho
       {f("facebook", "Facebook (enlace)")}
       {f("tiktok", "TikTok (enlace)")}
       <div className="flex items-center gap-3 sm:col-span-2"><Button type="submit" variant="secondary" disabled={pending}>Guardar</Button><Status state={state} /></div>
+    </form>
+  );
+}
+
+export function ShippingDefaultsForm({ defaultWeightG, usdRate, rateUpdatedAt }: { defaultWeightG: number; usdRate: number | null; rateUpdatedAt: string | null }) {
+  const [state, action, pending] = useActionState(saveShippingDefaults, { status: "idle" });
+  return (
+    <form action={action} className="grid gap-3 border border-beige p-5 sm:grid-cols-3">
+      <label className="text-xs">Peso por defecto de un producto sin peso (kg)
+        <input name="defaultWeightKg" inputMode="decimal" required defaultValue={String(defaultWeightG / 1000)} className={input} />
+      </label>
+      <label className="text-xs">Tipo de cambio: soles por 1 dólar
+        <input name="usdRate" inputMode="decimal" defaultValue={usdRate ?? ""} placeholder="Vacío = no mostrar dólares" className={input} />
+      </label>
+      <div className="flex items-end gap-3"><Button type="submit" variant="secondary" disabled={pending}>Guardar</Button><Status state={state} /></div>
+      <p className="text-xs text-ink-muted sm:col-span-3">
+        El cobro siempre es en soles. Con un tipo de cambio, los clientes pueden ver un precio aproximado en dólares
+        {rateUpdatedAt ? ` (actualizado el ${new Date(rateUpdatedAt).toLocaleDateString("es-PE")})` : ""}. Revísalo cada semana.
+      </p>
     </form>
   );
 }

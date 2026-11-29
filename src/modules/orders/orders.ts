@@ -22,7 +22,8 @@ export type OrderSummary = {
   contact: { email?: string; full_name?: string; phone?: string } | null;
   shipping_address: Record<string, string> | null;
   customer_note: string | null;
-  shipping: { key: string; label: string; description: string | null } | null;
+  shipping: { key: string; label: string; description: string | null; eta_min_days?: number | null; eta_max_days?: number | null } | null;
+  shipment?: { carrier: string; tracking_number: string | null; tracking_url: string | null; shipped_at: string } | null;
   items: { name: string; sku: string; quantity: number; unit_price_cents: number; product_slug: string | null }[];
   history: { status: OrderStatus; at: string }[];
   payments: {

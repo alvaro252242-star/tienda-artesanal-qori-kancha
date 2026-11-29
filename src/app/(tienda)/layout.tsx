@@ -1,12 +1,15 @@
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { CurrencyProvider } from "@/modules/currency/currency";
+import { getUsdRate } from "@/modules/currency/rate";
 
 export default function StoreLayout({ children }: LayoutProps<"/">) {
+  // El tipo de cambio llega como promesa: no frena la página; solo lo esperan los precios en dólares.
   return (
-    <>
+    <CurrencyProvider rate={getUsdRate()}>
       <SiteHeader />
       <main className="flex-1">{children}</main>
       <SiteFooter />
-    </>
+    </CurrencyProvider>
   );
 }

@@ -12,12 +12,12 @@ async function Categories() {
   const me = await requirePermission("catalog.manage", "/admin/categorias");
   const supabase = await createClient();
   const { data } = await supabase.from("categories")
-    .select("id, name, slug, parent_id, description, icon, position, is_visible, accepts_custom_requests, archived_at, products(count)")
+    .select("id, name, slug, parent_id, description, icon, position, is_visible, accepts_custom_requests, hs_code, archived_at, products(count)")
     .order("position").order("name");
   const rows = data ?? [];
   const toRow = (c: (typeof rows)[number]): CategoryRow => ({
     id: c.id, name: c.name, slug: c.slug, parentId: c.parent_id, description: c.description, icon: c.icon,
-    position: c.position, isVisible: c.is_visible, acceptsCustom: c.accepts_custom_requests,
+    position: c.position, isVisible: c.is_visible, acceptsCustom: c.accepts_custom_requests, hsCode: c.hs_code,
   });
   const active = rows.filter((r) => !r.archived_at);
   const parents: { id: string; label: string }[] = [];

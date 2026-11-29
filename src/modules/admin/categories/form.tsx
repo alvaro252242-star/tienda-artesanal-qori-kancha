@@ -11,7 +11,7 @@ const ICONS = [["ceramic", "Cerámica"], ["handbag", "Bolso"], ["backpack", "Moc
 
 export type CategoryRow = {
   id: string; name: string; slug: string; parentId: string | null; description: string | null; icon: string | null;
-  position: number; isVisible: boolean; acceptsCustom: boolean;
+  position: number; isVisible: boolean; acceptsCustom: boolean; hsCode: string | null;
 };
 
 export function CategoryForm({ c, parents, defaultParent }: { c?: CategoryRow; parents: { id: string; label: string }[]; defaultParent?: string }) {
@@ -32,6 +32,7 @@ export function CategoryForm({ c, parents, defaultParent }: { c?: CategoryRow; p
       <label className="text-xs">Orden<input name="position" type="number" min={0} defaultValue={c?.position ?? 0} className={input} /></label>
       <label className="text-xs sm:col-span-4">Descripción<input name="description" defaultValue={c?.description ?? ""} className={input} /></label>
       <label className="text-xs sm:col-span-2">Dirección web (slug)<input name="slug" defaultValue={c?.slug} placeholder="automática" className={input} /></label>
+      <label className="text-xs sm:col-span-2">Partida arancelaria HS (envíos al exterior)<input name="hsCode" defaultValue={c?.hsCode ?? ""} placeholder="Ej. 6913.90 cerámica decorativa" className={input} /></label>
       <div className="flex flex-wrap items-center gap-4 text-sm sm:col-span-6">
         <label className="flex items-center gap-2"><input type="checkbox" name="isVisible" defaultChecked={c?.isVisible ?? true} className="accent-brown" /> Visible</label>
         <label className="flex items-center gap-2"><input type="checkbox" name="acceptsCustom" defaultChecked={c?.acceptsCustom ?? true} className="accent-brown" /> Acepta pedidos personalizados</label>

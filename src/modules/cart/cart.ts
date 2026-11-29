@@ -120,3 +120,21 @@ export async function getCart(): Promise<Cart> {
     problems,
   };
 }
+
+export type ShippingQuote = { key: string; priceCents: number; available: boolean; weightG: number };
+
+/** Precio real de cada opción de entrega para este carrito (calculado en la base por peso). */
+export async function getShippingQuotes(): Promise<ShippingQuote[]> {
+  if (!isSupabaseConfigured) return [];
+  const ref = await readCartRef();
+  if (!ref) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("shipping_quote", { p_cart: ref.id, p_token: ref.token });
+  if (error) {
+    console.error("[checkout] cotización:", error.message);
+    return [];
+  }
+  return ((data ?? []) as { key: string; price_cents: number; available: boolean; weight_g: number }[]).map((q) => ({
+    key: q.key, priceCents: Number(q.price_cents), available: q.available, weightG: q.weight_g,
+  }));
+}

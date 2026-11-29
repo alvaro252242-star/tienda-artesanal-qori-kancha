@@ -1,4 +1,5 @@
 import { formatMoney } from "@/lib/format";
+import { ApproxUsd } from "@/modules/currency/currency";
 
 export function Price({
   cents,
@@ -17,6 +18,7 @@ export function Price({
     <p className={`flex flex-wrap items-baseline gap-x-2 ${className}`}>
       {from && <span className="text-xs tracking-[0.12em] text-ink-muted uppercase">Desde</span>}
       <span className="font-medium text-ink">{formatMoney(cents, currency)}</span>
+      <ApproxUsd cents={cents} currency={currency} />
       {compareAt != null && compareAt > cents && (
         <span className="text-sm text-ink-muted line-through">
           <span className="sr-only">Antes </span>

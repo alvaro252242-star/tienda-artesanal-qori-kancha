@@ -6,6 +6,8 @@ import { Field } from "@/components/forms/field";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
 import { type CheckoutState, placeOrder } from "./actions";
+import { ApproxUsd } from "@/modules/currency/currency";
+import { etaLabel } from "./eta";
 import type { PaymentMethod, ShippingOption } from "./options";
 
 export type SavedAddress = {
@@ -31,7 +33,7 @@ export function CheckoutForm({
   savedAddresses?: SavedAddress[];
 }) {
   const [state, action, pending] = useActionState<CheckoutState, FormData>(placeOrder, { status: "idle" });
-  const [shipKey, setShipKey] = useState(shipping[0]?.key ?? "");
+  const [shipKey, setShipKey] = useState(shipping.find((s) => s.available !== false)?.key ?? "");
   const ship = shipping.find((s) => s.key === shipKey);
   const e = state.fieldErrors ?? {};
   const testMode = payments.some((p) => p.isTestMode);
@@ -56,12 +58,13 @@ export function CheckoutForm({
         <fieldset className="space-y-4">
           <legend className="font-display text-3xl">2. Entrega</legend>
           {shipping.map((s) => (
-            <label key={s.key} className="flex cursor-pointer gap-4 border border-beige p-4 has-checked:border-brown has-checked:bg-cream">
+            <label key={s.key} className={`flex gap-4 border border-beige p-4 has-checked:border-brown has-checked:bg-cream ${s.available === false ? "opacity-50" : "cursor-pointer"}`}>
               <input
                 type="radio"
                 name="shipping"
                 value={s.key}
                 checked={shipKey === s.key}
+                disabled={s.available === false}
                 onChange={() => setShipKey(s.key)}
                 className="mt-1 accent-brown"
               />
@@ -71,6 +74,8 @@ export function CheckoutForm({
                   <span>{s.priceCents === 0 ? "Gratis" : formatMoney(s.priceCents, s.currency)}</span>
                 </span>
                 {s.description && <span className="mt-1 block text-sm text-ink-muted">{s.description}</span>}
+                {etaLabel(s.etaMinDays, s.etaMaxDays) && <span className="mt-1 block text-xs text-ink-muted">{etaLabel(s.etaMinDays, s.etaMaxDays)}</span>}
+                {s.available === false && <span className="mt-1 block text-xs text-status-error">Tu pedido pesa más de lo que admite esta opción</span>}
               </span>
             </label>
           ))}
@@ -137,7 +142,9 @@ export function CheckoutForm({
           <span>{ship ? (ship.priceCents === 0 ? "Gratis" : formatMoney(ship.priceCents, ship.currency)) : "—"}</span>
         </div>
         <div className="flex justify-between border-t border-beige pt-4 font-medium">
-          <span>Total</span><span>{formatMoney(subtotalCents + (ship?.priceCents ?? 0), currency)}</span>
+          <span>Total</span>
+          <span className="text-right">{formatMoney(subtotalCents + (ship?.priceCents ?? 0), currency)}
+            <ApproxUsd cents={subtotalCents + (ship?.priceCents ?? 0)} currency={currency} className="block font-normal" /></span>
         </div>
         <p className="text-xs text-ink-muted">El total final lo calcula la tienda con los precios vigentes.</p>
         {testMode && (

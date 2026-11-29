@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { initialCategories } from "@/modules/catalog/initial-categories";
+import { CurrencySwitch } from "@/modules/currency/currency";
 
 export function SiteFooter() {
   return (
@@ -25,6 +26,7 @@ export function SiteFooter() {
             Seguimiento de pedido
           </Link>
         </nav>
+        <div className="md:col-span-2"><CurrencySwitch /></div>
       </div>
     </footer>
   );

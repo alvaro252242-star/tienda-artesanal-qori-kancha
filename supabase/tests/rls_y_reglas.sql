@@ -712,6 +712,68 @@ select tests.anon();
 select tests.ok((select count(*) = 1 from public.product_images where id = tests.id('foto_ia')), 'El público ve la foto IA aprobada');
 select tests.logout();
 
+-- 17. Fase 9: envíos por peso, despachos con aduana y tipo de cambio --------------------------------------
+insert into public.shipping_options (key, label, price_cents, price_per_kg_cents, max_weight_g, countries, enabled, eta_min_days, eta_max_days, position)
+values ('courier_prueba', 'Courier de prueba', 1500, 1000, 3000, '{PE,US}', true, 3, 7, 9);
+update public.product_variants set weight_g = 1200 where id = tests.id('variant');
+update public.inventory set on_hand = on_hand + 10 where variant_id = tests.id('variant') and location_id = tests.id('tienda');
+select tests.anon();
+insert into tests.ids (key, id, token) select 'cart5', cart_id, cart_token from public.create_guest_cart();
+select public.add_cart_item(tests.id('cart5'), tests.id('variant'), 2, (select token from tests.ids where key = 'cart5'));
+select tests.ok((select price_cents = 3500 and weight_g = 2400 and available from public.shipping_quote(tests.id('cart5'), (select token from tests.ids where key = 'cart5'))
+  where key = 'courier_prueba'), 'La tarifa suma la base y cada kilo adicional (2,4 kg → S/ 35)');
+select tests.throws($$select * from public.shipping_quote(tests.id('cart5'), 'token-falso')$$, 'Sin el token no se cotiza el carrito de otro');
+insert into tests.ids (key, id, token, note)
+select 'sorder', order_id, access_code, order_number from public.place_order(tests.id('cart5'), (select token from tests.ids where key = 'cart5'),
+  'envio@qorikancha.invalid', 'Cliente Envío', '+1 555 123 4567', 'courier_prueba',
+  '{"recipient": "Jane Doe", "line1": "1 Main St", "city": "Austin", "region": "TX", "postal_code": "78701", "country": "us"}', 'yape');
+insert into tests.ids (key, id, token) select 'cart6', cart_id, cart_token from public.create_guest_cart();
+select public.add_cart_item(tests.id('cart6'), tests.id('variant'), 3, (select token from tests.ids where key = 'cart6'));
+select tests.ok((select not available from public.shipping_quote(tests.id('cart6'), (select token from tests.ids where key = 'cart6'))
+  where key = 'courier_prueba'), 'La cotización avisa cuando el pedido supera el peso máximo');
+select tests.throws($$select * from public.place_order(tests.id('cart6'), (select token from tests.ids where key = 'cart6'),
+  'envio2@qorikancha.invalid', 'Cliente Pesado', null, 'courier_prueba',
+  '{"recipient": "Ana", "line1": "Av. Sol 1", "city": "Cusco", "country": "PE"}', 'yape')$$, 'No se acepta un pedido más pesado que el máximo de la opción');
+select tests.logout();
+select tests.ok((select shipping_cents = 3500 and total_cents = 27500 and shipping_weight_g = 2400 from public.orders where id = tests.id('sorder')),
+  'El pedido cobra el envío calculado en la base');
+update public.shipping_options set free_over_cents = 20000 where key = 'courier_prueba';
+select tests.anon();
+select tests.ok((select price_cents = 0 from public.shipping_quote(tests.id('cart6'), (select token from tests.ids where key = 'cart6'))
+  where key = 'courier_prueba'), 'El envío es gratis desde el monto que fija el dueño');
+select tests.ok((select count(*) = 0 from public.shipments), 'El público no ve despachos');
+select tests.logout();
+select tests.login('staff');
+select tests.throws($$select public.register_shipment(tests.id('sorder'), 'DHL', '123')$$, 'Sin shipping.manage no se despacha');
+select tests.throws($$select public.set_usd_rate(3.75)$$, 'Solo el dueño fija el tipo de cambio');
+select tests.logout();
+select tests.login('owner');
+select tests.throws($$select public.register_shipment(tests.id('sorder'), 'DHL', '123')$$, 'Un pedido sin pagar no se despacha');
+select tests.logout();
+update public.orders set status = 'paid' where id = tests.id('sorder');
+select tests.login('owner');
+select tests.throws($$select public.register_shipment(tests.id('sorder'), 'DHL', '123', 'http://inseguro.test')$$, 'El enlace de seguimiento debe ser https');
+select tests.throws($$select public.register_shipment(tests.id('sorder'), ' ')$$, 'El despacho exige la empresa de envío');
+insert into tests.ids (key, id) select 'envio', public.register_shipment(tests.id('sorder'), 'DHL Express', 'JD0001', 'https://www.dhl.com/track?n=JD0001');
+select tests.ok((select status = 'shipped' from public.orders where id = tests.id('sorder')), 'Al despachar el pedido queda enviado');
+select tests.ok((select customs ->> 'origin_country' = 'PE' and jsonb_array_length(customs -> 'items') = 1
+  and (customs -> 'items' -> 0 ->> 'weight_g')::int = 2400 and (customs ->> 'declared_value_cents')::bigint = 24000
+  from public.shipments where id = tests.id('envio')), 'Un envío internacional guarda la declaración de aduana con datos reales');
+select tests.throws($$select public.register_shipment(tests.id('sorder'), 'DHL', '999')$$, 'Un pedido no se despacha dos veces');
+select tests.throws($$select public.set_usd_rate(100)$$, 'Se rechaza un tipo de cambio absurdo');
+select public.set_usd_rate(3.75);
+select tests.logout();
+select tests.ok((select usd_rate = 3.75 and usd_rate_updated_at is not null from public.store_settings), 'El dueño fija el tipo de cambio');
+select tests.anon();
+select tests.ok((select public.get_order_summary(note, token) -> 'shipment' ->> 'tracking_number' = 'JD0001' from tests.ids where key = 'sorder'),
+  'El comprador ve la empresa y el número de seguimiento');
+select tests.ok((select (public.get_order_summary(note, token) -> 'shipping' ->> 'eta_max_days')::int = 7 from tests.ids where key = 'sorder'),
+  'El comprador ve el plazo estimado de entrega');
+select tests.logout();
+select tests.login('cli_a');
+select tests.ok((select count(*) = 0 from public.shipments), 'Otro cliente no ve despachos ajenos');
+select tests.logout();
+
 -- Resultado: lanza un error con el resumen para deshacer todo lo anterior.
 do $$
 declare v_total int; v_fail int; v_report text;
