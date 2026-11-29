@@ -58,7 +58,7 @@ Animaciones suaves y lentas, todas desactivadas si el sistema pide "reducir movi
 3. Pagos y entregas: activar Yape o Plin con su número real en las instrucciones.
 4. Comprar ese producto desde la tienda como invitado e informar un número de operación de prueba.
 5. Pagos por verificar: aprobar el pago y comprobar que el stock baja.
-6. ~~Pegar `fase5-1-aplicar.sql` y `fase5-2-pruebas.sql`~~ Hecho (85 de 85). Ahora pegar `fase5-3-aplicar.sql` y `fase5-4-pruebas.sql` (debe decir 96 de 96).
+6. ~~Pegar `fase5-1-aplicar.sql` y `fase5-2-pruebas.sql`~~ Hecho (85 de 85). `fase5-3-aplicar.sql` aplicado por Claude con el conector de Supabase el 29/11/2026. Falta correr `fase5-4-pruebas.sql` (debe decir 96 de 96).
 7. Con otra cuenta de cliente, enviar una solicitud en "Crea tu artesanía"; en Personalizados, cotizarla y enviarla; desde la cuenta del cliente, aceptarla e informar el anticipo; aprobarlo en Pagos por verificar.
 
 ## Pendiente de la Fase 5
